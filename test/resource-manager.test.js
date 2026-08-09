@@ -29,10 +29,12 @@ async function fixture() {
   const server = path.join(root, 'server');
   const state = path.join(root, 'state');
   await mkdir(path.join(server, 'world'), { recursive: true });
+  await mkdir(path.join(server, 'creative'), { recursive: true });
   await mkdir(path.join(server, 'mods'), { recursive: true });
   await writeFile(path.join(server, 'server.properties'), 'level-name=world\n');
   await writeFile(path.join(server, 'server.jar'), 'launcher');
   await writeFile(path.join(server, 'world', 'level.dat'), 'old-world');
+  await writeFile(path.join(server, 'creative', 'level.dat'), 'creative-world');
   await writeFile(path.join(server, 'mods', 'existing.jar'), 'existing');
 
   const uploadManager = new UploadManager(path.join(root, 'uploads'), { chunkSize: 10_000_000, maxSize: 10_000_000 });
@@ -68,7 +70,7 @@ test('resolveWorldName reads level-name and rejects paths outside the server', a
   await assert.rejects(resolveWorldName(root), /inside the server directory/);
 });
 
-test('ResourceManager replaces only the world from an archive', async () => {
+test('ResourceManager imports a named world without replacing existing worlds', async () => {
   const { root, server, uploadManager, manager } = await fixture();
   const source = path.join(root, 'incoming');
   await mkdir(path.join(source, 'world'), { recursive: true });
@@ -78,15 +80,35 @@ test('ResourceManager replaces only the world from an archive', async () => {
   await runFile('zip', ['-qr', archive, 'world'], { cwd: source });
   const uploadId = await uploadFile(uploadManager, archive, 'world.zip');
 
-  const task = manager.importWorld(uploadId, false);
+  const task = manager.importWorld(uploadId, false, 'adventure');
   await waitForTask(task);
 
   assert.equal(task.status, 'completed', task.error);
-  assert.equal(await readFile(path.join(server, 'world', 'level.dat'), 'utf8'), 'new-world');
+  assert.equal(await readFile(path.join(server, 'adventure', 'level.dat'), 'utf8'), 'new-world');
+  assert.equal(await readFile(path.join(server, 'world', 'level.dat'), 'utf8'), 'old-world');
+  assert.equal((await resolveWorldName(server)).name, 'adventure');
   assert.equal(await readFile(path.join(server, 'mods', 'existing.jar'), 'utf8'), 'existing');
 });
 
-test('ResourceManager adds uploaded mod JARs and exports all mods', async () => {
+test('ResourceManager switches worlds and exports only selected worlds', async () => {
+  const { server, manager } = await fixture();
+  const task = manager.switchWorld('creative', false);
+  await waitForTask(task);
+  assert.equal(task.status, 'completed', task.error);
+  assert.equal((await resolveWorldName(server)).name, 'creative');
+
+  const exported = await manager.createSelectedExport('worlds', ['creative']);
+  const listing = await runFile('tar', ['-tzf', exported.file]);
+  assert.match(listing.stdout, /creative\/level\.dat/);
+  assert.doesNotMatch(listing.stdout, /world\/level\.dat/);
+
+  const serverExport = await manager.createSelectedExport('server', ['creative']);
+  const serverListing = await runFile('tar', ['-tzf', serverExport.file]);
+  assert.match(serverListing.stdout, /\.\/creative\/level\.dat/);
+  assert.doesNotMatch(serverListing.stdout, /\.\/world\/level\.dat/);
+});
+
+test('ResourceManager updates mod enablement and exports only selected mods', async () => {
   const { root, server, uploadManager, manager } = await fixture();
   const modSource = path.join(root, 'mod-source');
   await mkdir(modSource);
@@ -98,15 +120,20 @@ test('ResourceManager adds uploaded mod JARs and exports all mods', async () => 
   const task = manager.importMods([uploadId], false);
   await waitForTask(task);
   assert.equal(task.status, 'completed', task.error);
-  assert.deepEqual((await manager.status()).mods, { count: 2 });
+  let status = await manager.status();
+  assert.equal(status.mods.count, 2);
+  assert.equal(status.mods.enabledCount, 2);
 
-  const exported = await manager.createExport('mods');
+  const update = manager.updateMods(['example.jar'], false);
+  await waitForTask(update);
+  assert.equal(update.status, 'completed', update.error);
+  status = await manager.status();
+  assert.equal(status.mods.enabledCount, 1);
+  assert.equal(status.mods.entries.find((entry) => entry.name === 'existing.jar').enabled, false);
+
+  const exported = await manager.createSelectedExport('mods', ['existing.jar']);
   const listing = await runFile('tar', ['-tzf', exported.file]);
-  assert.match(listing.stdout, /mods\/example\.jar/);
-  assert.match(listing.stdout, /mods\/existing\.jar/);
+  assert.match(listing.stdout, /mods\/existing\.jar\.disabled/);
+  assert.doesNotMatch(listing.stdout, /mods\/example\.jar/);
   assert.equal(await readFile(path.join(server, 'world', 'level.dat'), 'utf8'), 'old-world');
-
-  const worldExport = await manager.createExport('world');
-  const worldListing = await runFile('tar', ['-tzf', worldExport.file]);
-  assert.match(worldListing.stdout, /world\/level\.dat/);
 });

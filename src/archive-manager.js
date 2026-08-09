@@ -40,11 +40,12 @@ export class ArchiveManager {
     ]);
   }
 
-  async createPortableArchive(outputFile, manifest) {
+  async createPortableArchive(outputFile, manifest, options = {}) {
     await ensureDirectory(path.dirname(outputFile));
     const marker = path.join(this.serverDirectory, '.mc-launcher-manifest.json');
     await writeFile(marker, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
     try {
+      const additionalExcludes = (options.excludePaths || []).map((entry) => `--exclude=./${entry}`);
       await runFile('tar', [
         '-czf', outputFile,
         '--exclude=./logs',
@@ -55,6 +56,7 @@ export class ArchiveManager {
         '--exclude=./.fabric/processedMods',
         '--exclude=./.fabric/remappedJars',
         '--exclude=*/session.lock',
+        ...additionalExcludes,
         '-C', this.serverDirectory,
         '.'
       ]);

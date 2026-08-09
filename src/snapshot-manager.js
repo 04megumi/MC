@@ -22,7 +22,7 @@ export class SnapshotManager {
   }
 
   create(reason = 'manual') {
-    if (['snapshot', 'import', 'restore', 'world-import', 'mods-import'].some((type) => this.taskManager.hasRunning(type))) {
+    if (['snapshot', 'import', 'restore', 'world-import', 'world-switch', 'mods-import', 'mods-update'].some((type) => this.taskManager.hasRunning(type))) {
       throw new Error('Another data or snapshot task is already running');
     }
     return this.taskManager.create('snapshot', async (progress) => {
@@ -86,7 +86,7 @@ export class SnapshotManager {
   }
 
   restore(name, startAfter = true) {
-    if (['restore', 'import', 'snapshot', 'world-import', 'mods-import'].some((type) => this.taskManager.hasRunning(type))) {
+    if (['restore', 'import', 'snapshot', 'world-import', 'world-switch', 'mods-import', 'mods-update'].some((type) => this.taskManager.hasRunning(type))) {
       throw new Error('Another data or snapshot task is already running');
     }
     const archive = this.resolve(name);
@@ -126,7 +126,7 @@ export class SnapshotManager {
 
   async #schedule() {
     const settings = this.configStore.get().snapshots;
-    const dataTaskRunning = ['snapshot', 'import', 'restore', 'world-import', 'mods-import']
+    const dataTaskRunning = ['snapshot', 'import', 'restore', 'world-import', 'world-switch', 'mods-import', 'mods-update']
       .some((type) => this.taskManager.hasRunning(type));
     if (!settings.enabled || this.serverManager.status().state !== 'running' || dataTaskRunning) return;
     const latest = (await this.list())[0];

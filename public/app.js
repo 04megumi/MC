@@ -5,6 +5,7 @@ const state = {
   snapshots: [],
   tasks: [],
   resources: null,
+  resourceSignature: '',
   logId: 0,
   selectedFile: null,
   worldFile: null,
@@ -75,7 +76,9 @@ const taskNames = {
   restore: '恢复快照',
   import: '迁移服务器',
   'world-import': '导入世界',
-  'mods-import': '安装模组'
+  'world-switch': '切换世界',
+  'mods-import': '安装模组',
+  'mods-update': '更新模组'
 };
 
 function renderStatus() {
@@ -106,7 +109,49 @@ function renderResources() {
   $('#current-world').textContent = state.resources.world.available
     ? state.resources.world.name
     : `${state.resources.world.name}（未找到）`;
-  $('#current-mods').textContent = `${state.resources.mods.count} 个`;
+  $('#current-mods').textContent = `${state.resources.mods.enabledCount} / ${state.resources.mods.count} 已启用`;
+
+  const signature = JSON.stringify({
+    worlds: state.resources.worlds.map((world) => [world.name, world.active]),
+    mods: state.resources.mods.entries.map((mod) => [mod.name, mod.enabled, mod.size])
+  });
+  if (signature === state.resourceSignature) return;
+  state.resourceSignature = signature;
+
+  const worldList = $('#world-list');
+  if (!state.resources.worlds.length) {
+    worldList.className = 'selection-list empty-state';
+    worldList.textContent = '没有找到世界目录';
+  } else {
+    worldList.className = 'selection-list';
+    worldList.innerHTML = state.resources.worlds.map((world) => `
+      <div class="selection-row${world.active ? ' active' : ''}">
+        <label class="choice-cell"><input type="radio" name="active-world" value="${escapeAttribute(world.name)}" ${world.active ? 'checked' : ''}><i></i></label>
+        <div class="selection-name"><strong>${escapeHtml(world.name)}</strong><small>${world.active ? '当前加载世界' : `更新于 ${new Date(world.modifiedAt).toLocaleString()}`}</small></div>
+        ${world.active ? '<span class="active-tag">当前</span>' : '<span></span>'}
+        <label class="check-cell"><input type="checkbox" data-world-export value="${escapeAttribute(world.name)}" checked><i></i></label>
+      </div>`).join('');
+  }
+
+  const modsList = $('#mods-list');
+  if (!state.resources.mods.entries.length) {
+    modsList.className = 'selection-list empty-state';
+    modsList.textContent = '当前没有模组';
+  } else {
+    modsList.className = 'selection-list';
+    modsList.innerHTML = state.resources.mods.entries.map((mod) => `
+      <div class="selection-row${mod.enabled ? '' : ' disabled-resource'}">
+        <label class="check-cell"><input type="checkbox" data-mod-enabled value="${escapeAttribute(mod.name)}" ${mod.enabled ? 'checked' : ''}><i></i></label>
+        <div class="selection-name"><strong>${escapeHtml(mod.name)}</strong><small>${humanSize(mod.size)} · ${mod.enabled ? '已启用' : '已禁用'}</small></div>
+        <span class="state-tag ${mod.enabled ? 'enabled' : ''}">${mod.enabled ? 'ON' : 'OFF'}</span>
+        <label class="check-cell"><input type="checkbox" data-mod-export value="${escapeAttribute(mod.name)}" checked><i></i></label>
+      </div>`).join('');
+  }
+
+  const serverWorlds = $('#server-world-selection');
+  serverWorlds.innerHTML = state.resources.worlds.length
+    ? state.resources.worlds.map((world) => `<label title="${world.active ? '当前世界必须包含在完整服务器导出中' : ''}"><input type="checkbox" data-server-world value="${escapeAttribute(world.name)}" checked ${world.active ? 'disabled' : ''}><span>${escapeHtml(world.name)}${world.active ? ' · 当前' : ''}</span></label>`).join('')
+    : '<span class="muted">没有可导出的世界</span>';
 }
 
 function renderTasks() {
@@ -278,13 +323,21 @@ async function importWorld() {
   const button = $('#import-world');
   button.disabled = true;
   try {
+    const name = $('#world-name').value.trim();
+    if (!name) throw new Error('请填写导入后的世界名称');
+    if (state.resources?.worlds.some((world) => world.name === name)
+      && !confirm(`世界 ${name} 已存在。继续会先创建安全快照，然后替换这个世界，确定继续吗？`)) {
+      button.disabled = false;
+      return;
+    }
     const uploadId = await uploadFile(state.worldFile, (loaded, total) => {
       updateResourceProgress('world', state.worldFile.name, loaded, total);
     });
-    await api('/api/resources/world/import', { method: 'POST', body: { uploadId, startAfter: true } });
-    toast('世界上传完成，正在创建安全快照并替换地图');
+    await api('/api/resources/world/import', { method: 'POST', body: { uploadId, name, startAfter: true } });
+    toast(`世界上传完成，正在安装并切换到 ${name}`);
     state.worldFile = null;
     $('#world-file').value = '';
+    $('#world-name').value = '';
     $('#world-file-label').textContent = '选择世界压缩包';
     switchView('overview');
     await refreshAll();
@@ -292,6 +345,39 @@ async function importWorld() {
     toast(error.message, true);
     button.disabled = false;
   }
+}
+
+function checkedValues(selector) {
+  return $$(selector).filter((input) => input.checked).map((input) => input.value);
+}
+
+function downloadSelection(kind, names) {
+  if (!names.length) return toast('请至少勾选一项', true);
+  const search = new URLSearchParams();
+  names.forEach((name) => search.append('name', name));
+  window.location.assign(`/api/resources/${kind}/export?${search}`);
+}
+
+async function switchWorld() {
+  const selected = $('input[name="active-world"]:checked');
+  if (!selected) return toast('请选择要启动的世界', true);
+  if (selected.value === state.resources?.world.name) return toast('这个世界已经是当前世界');
+  try {
+    await api('/api/resources/world/switch', { method: 'POST', body: { name: selected.value, startAfter: true } });
+    toast(`正在切换并启动世界 ${selected.value}`);
+    switchView('overview');
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
+async function saveMods() {
+  try {
+    const names = checkedValues('[data-mod-enabled]');
+    await api('/api/resources/mods/enabled', { method: 'PUT', body: { names, startAfter: true } });
+    toast('正在保存模组启用状态并重启服务器');
+    switchView('overview');
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
 }
 
 async function importMods() {
@@ -366,7 +452,6 @@ $('#restart-server').addEventListener('click', () => action('/api/server/restart
 $('#quick-toggle').addEventListener('click', () => action(state.status?.state === 'running' ? '/api/server/stop' : '/api/server/start', '操作已执行'));
 $('#quick-snapshot').addEventListener('click', () => createSnapshot('manual'));
 $('#new-snapshot').addEventListener('click', () => createSnapshot('manual'));
-$('#create-export').addEventListener('click', () => createSnapshot('migration-export'));
 
 $('#archive-file').addEventListener('change', (event) => {
   state.selectedFile = event.target.files[0] || null;
@@ -386,6 +471,9 @@ $('#world-file').addEventListener('change', (event) => {
   state.worldFile = event.target.files[0] || null;
   $('#import-world').disabled = !state.worldFile;
   $('#world-file-label').textContent = state.worldFile ? state.worldFile.name : '选择世界压缩包';
+  if (state.worldFile && !$('#world-name').value) {
+    $('#world-name').value = state.worldFile.name.replace(/\.(?:tar\.gz|mcpack|tgz|zip)$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-');
+  }
 });
 $('#mods-file').addEventListener('change', (event) => {
   state.modFiles = [...event.target.files];
@@ -396,6 +484,11 @@ $('#mods-file').addEventListener('change', (event) => {
 });
 $('#import-world').addEventListener('click', importWorld);
 $('#import-mods').addEventListener('click', importMods);
+$('#switch-world').addEventListener('click', switchWorld);
+$('#export-worlds').addEventListener('click', () => downloadSelection('worlds', checkedValues('[data-world-export]')));
+$('#save-mods').addEventListener('click', saveMods);
+$('#export-mods').addEventListener('click', () => downloadSelection('mods', checkedValues('[data-mod-export]')));
+$('#export-server').addEventListener('click', () => downloadSelection('server', checkedValues('[data-server-world]')));
 
 $('#snapshot-list').addEventListener('click', async (event) => {
   const restore = event.target.closest('[data-restore]');

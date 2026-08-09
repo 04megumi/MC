@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>方块舱 · MC Server</title>
-    <link rel="stylesheet" href="/styles.css?v=0.3.0">
+    <link rel="stylesheet" href="/styles.css?v=0.4.0">
   </head>
   <body>
     <div class="noise"></div>
@@ -98,41 +98,60 @@
             <p>导入世界或模组前，系统会停止游戏并自动留一份完整安全快照。</p>
           </div>
 
-          <div class="resource-grid">
-            <article class="panel resource-card accent-world">
-              <div class="resource-icon">▦</div>
-              <div class="resource-copy"><p class="eyebrow">WORLD</p><h3>世界地图</h3><p>导入一个包含 <code>level.dat</code> 的世界压缩包，只替换当前地图，不影响模组和服务端配置。</p></div>
-              <label class="file-picker">
-                <input id="world-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
-                <span id="world-file-label">选择世界压缩包</span><b>浏览</b>
-              </label>
-              <div id="world-progress" class="progress-wrap hidden">
-                <div class="progress-meta"><span id="world-progress-name">准备上传</span><strong id="world-percent">0%</strong></div>
-                <div class="progress-bar"><i id="world-bar"></i></div>
-                <small id="world-detail">等待开始</small>
+          <div class="resource-stack">
+            <article class="panel manager-panel accent-world">
+              <div class="panel-head">
+                <div><p class="eyebrow">WORLDS</p><h3>服务器世界</h3><p>单选框决定下次加载哪个世界；勾选框决定导出哪些世界。</p></div>
+                <div class="list-legend"><span>启动</span><span>导出</span></div>
               </div>
-              <div class="card-actions">
-                <button id="import-world" class="button primary" disabled>导入并启用</button>
-                <a class="button ghost" href="/api/resources/world/export">导出当前世界</a>
+              <div id="world-list" class="selection-list empty-state">正在扫描世界…</div>
+              <div class="manager-actions">
+                <button id="switch-world" class="button primary">切换并启动</button>
+                <button id="export-worlds" class="button ghost">导出勾选世界</button>
               </div>
+              <details class="inline-import">
+                <summary>＋ 导入一个新世界</summary>
+                <div class="inline-import-body">
+                  <label class="file-picker">
+                    <input id="world-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
+                    <span id="world-file-label">选择世界压缩包</span><b>浏览</b>
+                  </label>
+                  <label class="name-field"><span>保存为世界名称</span><input id="world-name" maxlength="80" placeholder="例如：survival-2026"></label>
+                  <div id="world-progress" class="progress-wrap hidden">
+                    <div class="progress-meta"><span id="world-progress-name">准备上传</span><strong id="world-percent">0%</strong></div>
+                    <div class="progress-bar"><i id="world-bar"></i></div>
+                    <small id="world-detail">等待开始</small>
+                  </div>
+                  <button id="import-world" class="button primary" disabled>导入并切换到新世界</button>
+                </div>
+              </details>
             </article>
 
-            <article class="panel resource-card accent-mods">
-              <div class="resource-icon">⬡</div>
-              <div class="resource-copy"><p class="eyebrow">MODS</p><h3>模组</h3><p>可一次选择多个 `.jar`，也可以上传装有模组的压缩包。已有同名模组会被更新。</p></div>
-              <label class="file-picker">
-                <input id="mods-file" type="file" multiple accept=".jar,.mcpack,.tar.gz,.tgz,.zip,application/java-archive,application/gzip,application/zip">
-                <span id="mods-file-label">选择一个或多个模组</span><b>浏览</b>
-              </label>
-              <div id="mods-progress" class="progress-wrap hidden">
-                <div class="progress-meta"><span id="mods-progress-name">准备上传</span><strong id="mods-percent">0%</strong></div>
-                <div class="progress-bar"><i id="mods-bar"></i></div>
-                <small id="mods-detail">等待开始</small>
+            <article class="panel manager-panel accent-mods">
+              <div class="panel-head">
+                <div><p class="eyebrow">MODS</p><h3>服务器模组</h3><p>启用状态在重启后生效；可以只导出勾选的模组。</p></div>
+                <div class="list-legend"><span>启用</span><span>导出</span></div>
               </div>
-              <div class="card-actions">
-                <button id="import-mods" class="button primary" disabled>安装并重启</button>
-                <a class="button ghost" href="/api/resources/mods/export">导出全部模组</a>
+              <div id="mods-list" class="selection-list empty-state">正在扫描模组…</div>
+              <div class="manager-actions">
+                <button id="save-mods" class="button primary">保存启用状态并重启</button>
+                <button id="export-mods" class="button ghost">导出勾选模组</button>
               </div>
+              <details class="inline-import">
+                <summary>＋ 添加模组</summary>
+                <div class="inline-import-body">
+                  <label class="file-picker">
+                    <input id="mods-file" type="file" multiple accept=".jar,.disabled,.mcpack,.tar.gz,.tgz,.zip,application/java-archive,application/gzip,application/zip">
+                    <span id="mods-file-label">选择一个或多个模组</span><b>浏览</b>
+                  </label>
+                  <div id="mods-progress" class="progress-wrap hidden">
+                    <div class="progress-meta"><span id="mods-progress-name">准备上传</span><strong id="mods-percent">0%</strong></div>
+                    <div class="progress-bar"><i id="mods-bar"></i></div>
+                    <small id="mods-detail">等待开始</small>
+                  </div>
+                  <button id="import-mods" class="button primary" disabled>安装并重启</button>
+                </div>
+              </details>
             </article>
           </div>
 
@@ -151,13 +170,14 @@
                   <div class="progress-bar"><i id="upload-bar"></i></div>
                   <small id="upload-detail">准备上传</small>
                 </div>
+                <label class="toggle-line"><input id="start-after-import" type="checkbox" checked><span>导入完成后立即启动</span></label>
                 <button id="upload-import" class="button primary wide" disabled>上传并迁移完整服务器</button>
               </div>
               <div>
                 <h3>导出完整服务器</h3>
-                <p>创建一个可下载的 `.mcpack` 快照，用于在其他机器上恢复所有游戏数据。</p>
-                <button id="create-export" class="button primary wide">创建完整迁移包</button>
-                <button class="button ghost wide" data-view-link="snapshots">前往快照下载</button>
+                <p>创建一个可下载的 `.mcpack`。服务端配置和模组全部包含，世界只包含下方勾选项。</p>
+                <div id="server-world-selection" class="compact-check-list">正在扫描世界…</div>
+                <button id="export-server" class="button primary wide">导出所选世界的完整服务器</button>
               </div>
             </div>
           </details>
@@ -226,6 +246,6 @@
     </section>
 
     <div id="toast" class="toast hidden"></div>
-    <script type="module" src="/app.js?v=0.3.0"></script>
+    <script type="module" src="/app.js?v=0.4.0"></script>
   </body>
 </html>

@@ -215,15 +215,25 @@ export class HttpServer {
     }
     if (request.method === 'POST' && url.pathname === '/api/resources/world/import') {
       const body = await readJson(request);
-      return json(response, 202, { task: resourceManager.importWorld(body.uploadId, body.startAfter !== false) });
+      return json(response, 202, {
+        task: resourceManager.importWorld(body.uploadId, body.startAfter !== false, body.name)
+      });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/resources/world/switch') {
+      const body = await readJson(request);
+      return json(response, 202, { task: resourceManager.switchWorld(body.name, body.startAfter !== false) });
     }
     if (request.method === 'POST' && url.pathname === '/api/resources/mods/import') {
       const body = await readJson(request);
       return json(response, 202, { task: resourceManager.importMods(body.uploadIds, body.startAfter !== false) });
     }
-    const resourceExport = routeMatch(url.pathname, /^\/api\/resources\/(world|mods)\/export$/);
+    if (request.method === 'PUT' && url.pathname === '/api/resources/mods/enabled') {
+      const body = await readJson(request);
+      return json(response, 202, { task: resourceManager.updateMods(body.names, body.startAfter !== false) });
+    }
+    const resourceExport = routeMatch(url.pathname, /^\/api\/resources\/(worlds|mods|server)\/export$/);
     if (request.method === 'GET' && resourceExport) {
-      return resourceManager.streamExport(response, resourceExport[0]);
+      return resourceManager.streamExport(response, resourceExport[0], url.searchParams.getAll('name'));
     }
     if (request.method === 'GET' && url.pathname === '/api/tasks') {
       return json(response, 200, { tasks: taskManager.list() });

@@ -175,6 +175,36 @@ code { padding:2px 5px; border-radius:5px; background:#0a0d0a; color:#c7d2c7; fo
 .advanced-content { display:grid; grid-template-columns:1fr 1fr; gap:34px; padding:24px; }
 .advanced-content > div + div { padding-left:34px; border-left:1px solid var(--line); }
 .advanced-content h3 { margin:0 0 7px; font-size:15px; }
+.resource-stack { display:grid; gap:18px; }
+.manager-panel { position:relative; overflow:hidden; }
+.manager-panel::before { content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--green); }
+.manager-panel.accent-mods::before { background:#79aef8; }
+.list-legend { align-self:flex-end; display:flex; gap:20px; padding:0 3px 2px; color:#687168; font-size:10px; }
+.selection-list { overflow:auto; max-height:370px; min-height:76px; border:1px solid #252c25; border-radius:12px; background:#0c0f0c; }
+.selection-row { display:grid; grid-template-columns:42px minmax(0,1fr) auto 54px; align-items:center; min-height:62px; border-top:1px solid #202620; transition:background .15s; }
+.selection-row:first-child { border-top:0; }
+.selection-row:hover { background:#111511; }
+.selection-row.active { background:rgba(183,243,74,.035); }
+.selection-row.disabled-resource { opacity:.62; }
+.selection-name { min-width:0; }
+.selection-name strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:12px "DM Mono",monospace; }
+.selection-name small { display:block; margin-top:4px; color:var(--muted); font-size:10px; }
+.choice-cell,.check-cell { height:100%; display:grid; place-items:center; cursor:pointer; }
+.choice-cell input,.check-cell input { width:15px; height:15px; margin:0; accent-color:var(--green); }
+.active-tag,.state-tag { padding:4px 7px; border-radius:999px; background:rgba(183,243,74,.1); color:var(--green); font:9px "DM Mono",monospace; }
+.state-tag { background:#242924; color:#7e887e; }
+.state-tag.enabled { background:rgba(121,174,248,.11); color:#8ab9fa; }
+.manager-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:16px; }
+.inline-import { margin-top:18px; border-top:1px solid var(--line); }
+.inline-import summary { width:max-content; padding-top:17px; color:#aeb8ae; font-size:12px; cursor:pointer; }
+.inline-import-body { display:grid; grid-template-columns:minmax(260px,1fr) minmax(200px,.6fr) auto; align-items:end; gap:12px; padding-top:15px; }
+.inline-import-body .progress-wrap { grid-column:1/-1; }
+.name-field { display:grid; gap:6px; }
+.name-field > span { color:var(--muted); font-size:10px; }
+.inline-import-body > .button { min-height:52px; }
+.compact-check-list { display:flex; flex-wrap:wrap; gap:7px; min-height:42px; margin:13px 0; }
+.compact-check-list label { display:flex; align-items:center; gap:6px; padding:7px 9px; border:1px solid var(--line); border-radius:8px; color:#aeb7ae; font-size:10px; cursor:pointer; }
+.compact-check-list input { width:13px; height:13px; margin:0; accent-color:var(--green); }
 
 .snapshot-list { display:grid; }
 .snapshot-row { display:grid; grid-template-columns:minmax(220px,1fr) 150px 120px auto; gap:18px; align-items:center; padding:17px 3px; border-top:1px solid #222822; }
@@ -231,6 +261,7 @@ textarea { resize:vertical; font:12px/1.5 "DM Mono",monospace; }
   .view{padding-top:24px}.hero-card{padding:30px 25px;min-height:390px}.hero-copy{width:100%}.hero-copy h1{font-size:43px}.world-cube{opacity:.18;right:-5%;top:35%}
   .metric-grid,.two-column,.settings-grid,.resource-grid,.advanced-content{grid-template-columns:1fr}.section-intro{display:block}.section-intro>p{margin-top:12px}.section-intro h1{font-size:30px}
   .resource-summary{grid-template-columns:1fr 1fr}.resource-summary p{grid-column:1/-1;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);text-align:left}.resource-card{min-height:0}.advanced-content>div+div{padding:22px 0 0;border-left:0;border-top:1px solid var(--line)}
+  .inline-import-body{grid-template-columns:1fr}.inline-import-body .progress-wrap{grid-column:auto}.manager-actions{justify-content:stretch}.manager-actions .button{flex:1}.selection-row{grid-template-columns:38px minmax(0,1fr) auto 42px}
   .snapshot-row{grid-template-columns:1fr auto}.snapshot-row>small{display:none}.snapshot-actions{grid-row:2;grid-column:1/-1;justify-content:flex-start}
   .form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.terminal-output{height:55vh;min-height:340px}
   .shutdown-panel{align-items:flex-start;flex-direction:column}
