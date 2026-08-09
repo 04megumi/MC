@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>方块舱 · MC Server</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="noise"></div>
+
+    <section id="login-screen" class="login-screen hidden">
+      <form id="login-form" class="login-card">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <p class="eyebrow">MC PORTABLE LAUNCHER</p>
+        <h1>欢迎回到方块舱</h1>
+        <p class="muted">输入部署时设置的管理密码。</p>
+        <label>
+          <span>管理密码</span>
+          <input id="password" type="password" autocomplete="current-password" minlength="8" required autofocus>
+        </label>
+        <button class="button primary wide" type="submit">进入控制台</button>
+        <p id="login-error" class="form-error"></p>
+      </form>
+    </section>
+
+    <div id="app" class="app-shell hidden">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark small" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div><strong>方块舱</strong><small>PORTABLE SERVER</small></div>
+        </div>
+        <nav>
+          <button class="nav-item active" data-view="overview"><span>◫</span>总览</button>
+          <button class="nav-item" data-view="data"><span>⇅</span>迁移数据</button>
+          <button class="nav-item" data-view="snapshots"><span>◷</span>世界快照</button>
+          <button class="nav-item" data-view="console"><span>›_</span>控制台</button>
+          <button class="nav-item" data-view="settings"><span>⚙</span>运行设置</button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="server-dot"><i id="sidebar-dot"></i><span id="sidebar-state">正在连接</span></div>
+          <button id="logout" class="link-button">退出登录</button>
+        </div>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">FRIENDS ONLY · JAVA EDITION</p>
+            <h2 id="page-title">服务器总览</h2>
+          </div>
+          <div class="top-actions">
+            <button id="quick-snapshot" class="button ghost">创建快照</button>
+            <button id="quick-toggle" class="button primary">启动服务器</button>
+          </div>
+        </header>
+
+        <section id="view-overview" class="view active">
+          <div class="hero-card">
+            <div class="hero-copy">
+              <div id="status-pill" class="status-pill stopped"><i></i><span>已停止</span></div>
+              <h1>你的世界，<br><em>随时启程。</em></h1>
+              <p>数据与启动器完全分离。快照可直接下载，也能在任何新服务器上重新导入。</p>
+              <div class="button-row">
+                <button id="start-server" class="button primary">启动服务器</button>
+                <button id="stop-server" class="button ghost">安全停止</button>
+                <button id="restart-server" class="button ghost">重新启动</button>
+              </div>
+            </div>
+            <div class="world-cube" aria-hidden="true">
+              <div class="cube-top"></div><div class="cube-left"></div><div class="cube-right"></div>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <article class="metric-card"><span>运行状态</span><strong id="metric-state">—</strong><small id="metric-pid">等待连接</small></article>
+            <article class="metric-card"><span>运行时间</span><strong id="metric-uptime">—</strong><small>当前会话</small></article>
+            <article class="metric-card"><span>本地快照</span><strong id="metric-snapshots">—</strong><small>按保留策略轮换</small></article>
+            <article class="metric-card"><span>最近任务</span><strong id="metric-task">—</strong><small id="metric-task-detail">暂无任务</small></article>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><div><p class="eyebrow">ACTIVITY</p><h3>任务动态</h3></div></div>
+            <div id="task-list" class="task-list empty-state">暂无任务</div>
+          </div>
+        </section>
+
+        <section id="view-data" class="view">
+          <div class="section-intro">
+            <div><p class="eyebrow">PORTABLE DATA</p><h1>把完整世界带到这里</h1></div>
+            <p>支持 `.mcpack`、`.tar.gz`、`.tgz` 和 `.zip`。文件会分片上传，不占用浏览器或服务端内存。</p>
+          </div>
+          <div class="two-column">
+            <article class="panel upload-panel">
+              <div class="panel-head"><div><p class="eyebrow">IMPORT</p><h3>上传服务器数据</h3></div><span class="step">01</span></div>
+              <label id="drop-zone" class="drop-zone">
+                <input id="archive-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
+                <span class="upload-icon">⇧</span>
+                <strong>选择完整服务端归档</strong>
+                <small>可上传超大文件，支持分片进度</small>
+              </label>
+              <div id="upload-progress" class="progress-wrap hidden">
+                <div class="progress-meta"><span id="upload-name">等待文件</span><strong id="upload-percent">0%</strong></div>
+                <div class="progress-bar"><i id="upload-bar"></i></div>
+                <small id="upload-detail">准备上传</small>
+              </div>
+              <label class="toggle-line"><input id="start-after-import" type="checkbox" checked><span>导入完成后立即启动</span></label>
+              <button id="upload-import" class="button primary wide" disabled>上传并导入</button>
+            </article>
+
+            <article class="panel export-panel">
+              <div class="panel-head"><div><p class="eyebrow">EXPORT</p><h3>导出当前服务器</h3></div><span class="step">02</span></div>
+              <div class="export-visual"><div class="archive-box">MC<small>PACK</small></div><div class="arrow-line">→</div><div class="device-box">⇩</div></div>
+              <p>先创建一个包含世界、模组、配置和玩家数据的完整快照，然后在“世界快照”中下载。</p>
+              <button id="create-export" class="button primary wide">创建可迁移快照</button>
+              <button class="button ghost wide" data-view-link="snapshots">查看并下载已有快照</button>
+            </article>
+          </div>
+          <div class="notice"><span>i</span><p><strong>导入安全策略</strong> 系统会先校验归档，并在替换现有数据前自动创建救援快照。导入包不会覆盖启动器密码或 HTTPS 配置。</p></div>
+        </section>
+
+        <section id="view-snapshots" class="view">
+          <div class="section-intro">
+            <div><p class="eyebrow">ROLLING SNAPSHOTS</p><h1>世界时间线</h1></div>
+            <div class="button-row"><button id="new-snapshot" class="button primary">立即创建快照</button></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><h3>可用快照</h3><p>超过保留数量后，最旧快照会自动清理。</p></div></div>
+            <div id="snapshot-list" class="snapshot-list empty-state">还没有快照</div>
+          </div>
+        </section>
+
+        <section id="view-console" class="view console-view">
+          <div class="section-intro compact"><div><p class="eyebrow">LIVE PROCESS</p><h1>服务器控制台</h1></div><button id="clear-console" class="button ghost">清空显示</button></div>
+          <div class="terminal">
+            <div class="terminal-bar"><div><i></i><i></i><i></i></div><span>minecraft@portable-server</span><small id="console-status">DISCONNECTED</small></div>
+            <div id="console-output" class="terminal-output"><p class="system">等待服务器日志…</p></div>
+            <form id="command-form" class="command-line"><span>›</span><input id="command-input" autocomplete="off" placeholder="输入 Minecraft 服务端命令" disabled><button type="submit">发送</button></form>
+          </div>
+        </section>
+
+        <section id="view-settings" class="view">
+          <div class="section-intro"><div><p class="eyebrow">CONFIGURATION</p><h1>运行与快照设置</h1></div><p>这些设置保存在持久化数据卷中，更新启动器不会丢失。</p></div>
+          <form id="settings-form" class="settings-grid">
+            <article class="panel">
+              <div class="panel-head"><div><h3>Minecraft 运行参数</h3><p>启动器会自动识别 Fabric、Paper 或普通服务端 JAR。</p></div></div>
+              <div class="form-grid">
+                <label><span>最小内存</span><input id="memory-min" placeholder="1G" required></label>
+                <label><span>最大内存</span><input id="memory-max" placeholder="4G" required></label>
+                <label class="full"><span>启动 JAR（留空自动识别）</span><input id="launcher-jar" placeholder="fabric-server-launch.jar"></label>
+                <label class="full"><span>额外 Java 参数（每行一个）</span><textarea id="java-args" rows="3" placeholder="-XX:+UseG1GC"></textarea></label>
+                <label class="toggle-line full"><input id="auto-start" type="checkbox"><span>启动管理容器后自动启动 Minecraft</span></label>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><div><h3>滚动快照策略</h3><p>仅在 Minecraft 运行期间按间隔创建。</p></div></div>
+              <div class="form-grid">
+                <label><span>间隔（分钟）</span><input id="snapshot-interval" type="number" min="15" max="10080" required></label>
+                <label><span>保留份数</span><input id="snapshot-keep" type="number" min="1" max="100" required></label>
+                <label><span>保存等待（秒）</span><input id="snapshot-pause" type="number" min="1" max="60" required></label>
+                <label class="toggle-line"><input id="snapshot-enabled" type="checkbox"><span>启用定时快照</span></label>
+              </div>
+            </article>
+            <div class="settings-actions"><button class="button primary" type="submit">保存设置</button></div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
+

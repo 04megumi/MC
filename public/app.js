@@ -1,0 +1,336 @@
+const state = {
+  authenticated: false,
+  status: null,
+  config: null,
+  snapshots: [],
+  tasks: [],
+  logId: 0,
+  selectedFile: null,
+  polling: null
+};
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+async function api(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body && typeof options.body !== 'string' && !(options.body instanceof Blob)) {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(options.body);
+  }
+  const response = await fetch(path, { credentials: 'same-origin', ...options, headers });
+  if (response.status === 401) {
+    showLogin();
+    throw new Error('请重新登录');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || `请求失败 (${response.status})`);
+  return payload;
+}
+
+function showLogin() {
+  state.authenticated = false;
+  $('#app').classList.add('hidden');
+  $('#login-screen').classList.remove('hidden');
+}
+
+function showApp() {
+  state.authenticated = true;
+  $('#login-screen').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  refreshAll();
+  if (!state.polling) state.polling = setInterval(refreshAll, 2500);
+}
+
+function toast(message, error = false) {
+  const element = $('#toast');
+  element.textContent = message;
+  element.className = `toast${error ? ' error' : ''}`;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => element.classList.add('hidden'), 4500);
+}
+
+function humanSize(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = Number(bytes) || 0;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) { value /= 1024; index += 1; }
+  return `${value.toFixed(index > 1 ? 1 : 0)} ${units[index]}`;
+}
+
+function duration(seconds) {
+  if (!seconds) return '—';
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours) return `${hours}时 ${minutes}分`;
+  return `${minutes}分`;
+}
+
+const stateNames = { running: '运行中', starting: '启动中', stopping: '停止中', stopped: '已停止', crashed: '异常退出' };
+
+function renderStatus() {
+  if (!state.status) return;
+  const server = state.status;
+  const running = server.state === 'running';
+  const transitional = ['starting', 'stopping'].includes(server.state);
+  $('#metric-state').textContent = stateNames[server.state] || server.state;
+  $('#metric-pid').textContent = server.pid ? `PID ${server.pid}` : server.exit ? `退出码 ${server.exit.code ?? '—'}` : 'Java 进程未运行';
+  $('#metric-uptime').textContent = duration(server.uptimeSeconds);
+  $('#metric-snapshots').textContent = String(state.snapshots.length);
+  $('#sidebar-state').textContent = stateNames[server.state] || server.state;
+  $('#sidebar-dot').classList.toggle('running', running);
+  const pill = $('#status-pill');
+  pill.className = `status-pill ${server.state}`;
+  pill.querySelector('span').textContent = stateNames[server.state] || server.state;
+  $('#start-server').disabled = running || transitional;
+  $('#stop-server').disabled = !running || transitional;
+  $('#restart-server').disabled = !running || transitional;
+  $('#quick-toggle').textContent = running ? '安全停止' : '启动服务器';
+  $('#quick-toggle').disabled = transitional;
+  $('#command-input').disabled = !running;
+  $('#console-status').textContent = running ? 'CONNECTED' : 'DISCONNECTED';
+}
+
+function renderTasks() {
+  const list = $('#task-list');
+  if (!state.tasks.length) {
+    list.className = 'task-list empty-state';
+    list.textContent = '暂无任务';
+    $('#metric-task').textContent = '—';
+    $('#metric-task-detail').textContent = '暂无任务';
+    return;
+  }
+  list.className = 'task-list';
+  list.innerHTML = state.tasks.slice(0, 6).map((task) => `
+    <div class="task-item ${task.status}">
+      <strong>${escapeHtml(task.type)}</strong>
+      <div><span>${escapeHtml(task.message)}</span><div class="mini-progress"><i style="width:${task.progress}%"></i></div></div>
+      <small>${new Date(task.createdAt).toLocaleString()}</small>
+    </div>`).join('');
+  const latest = state.tasks[0];
+  $('#metric-task').textContent = latest.status === 'running' ? `${latest.progress}%` : ({ completed: '完成', failed: '失败', queued: '等待' }[latest.status] || latest.status);
+  $('#metric-task-detail').textContent = latest.message;
+}
+
+function renderSnapshots() {
+  const list = $('#snapshot-list');
+  if (!state.snapshots.length) {
+    list.className = 'snapshot-list empty-state';
+    list.textContent = '还没有快照';
+    return;
+  }
+  list.className = 'snapshot-list';
+  list.innerHTML = state.snapshots.map((snapshot, index) => `
+    <div class="snapshot-row">
+      <div class="snapshot-name"><strong>${escapeHtml(snapshot.name)}</strong><small>${index === 0 ? '最新快照' : '历史快照'}</small></div>
+      <small>${new Date(snapshot.createdAt).toLocaleString()}</small>
+      <small>${humanSize(snapshot.size)}</small>
+      <div class="snapshot-actions">
+        <a class="button ghost" href="/api/snapshots/${encodeURIComponent(snapshot.name)}/download">下载</a>
+        <button class="button ghost" data-restore="${escapeAttribute(snapshot.name)}">恢复</button>
+        <button class="button danger" data-delete="${escapeAttribute(snapshot.name)}">删除</button>
+      </div>
+    </div>`).join('');
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
+}
+function escapeAttribute(value) { return escapeHtml(value); }
+
+async function refreshAll() {
+  if (!state.authenticated) return;
+  try {
+    const payload = await api('/api/status');
+    state.status = payload.server;
+    state.snapshots = payload.snapshots;
+    state.tasks = payload.tasks;
+    renderStatus();
+    renderTasks();
+    renderSnapshots();
+    await refreshLogs();
+  } catch (error) {
+    if (state.authenticated) console.warn(error);
+  }
+}
+
+async function refreshLogs() {
+  const payload = await api(`/api/logs?after=${state.logId}`);
+  if (!payload.entries.length) return;
+  const output = $('#console-output');
+  const nearBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 80;
+  if (state.logId === 0) output.innerHTML = '';
+  for (const entry of payload.entries) {
+    state.logId = Math.max(state.logId, entry.id);
+    const line = document.createElement('p');
+    line.className = entry.stream;
+    line.textContent = `[${new Date(entry.time).toLocaleTimeString()}] ${entry.line}`;
+    output.append(line);
+  }
+  while (output.children.length > 2000) output.firstElementChild.remove();
+  if (nearBottom) output.scrollTop = output.scrollHeight;
+}
+
+async function action(path, success) {
+  try {
+    await api(path, { method: 'POST', body: {} });
+    toast(success);
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
+function switchView(name) {
+  $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
+  $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
+  const titles = { overview: '服务器总览', data: '迁移数据', snapshots: '世界快照', console: '实时控制台', settings: '运行设置' };
+  $('#page-title').textContent = titles[name];
+  if (name === 'settings') loadConfig();
+}
+
+async function createSnapshot(reason = 'manual') {
+  try {
+    await api('/api/snapshots', { method: 'POST', body: { reason } });
+    toast('快照任务已经开始');
+    switchView('snapshots');
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
+async function uploadAndImport() {
+  const file = state.selectedFile;
+  if (!file) return;
+  const button = $('#upload-import');
+  button.disabled = true;
+  $('#upload-progress').classList.remove('hidden');
+  try {
+    const upload = await api('/api/uploads', { method: 'POST', body: { name: file.name, size: file.size } });
+    for (let index = 0; index < upload.chunks; index += 1) {
+      const start = index * upload.chunkSize;
+      const chunk = file.slice(start, Math.min(file.size, start + upload.chunkSize));
+      await api(`/api/uploads/${upload.id}/chunks/${index}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: chunk
+      });
+      const percent = Math.round(((index + 1) / upload.chunks) * 100);
+      $('#upload-percent').textContent = `${percent}%`;
+      $('#upload-bar').style.width = `${percent}%`;
+      $('#upload-detail').textContent = `${humanSize(Math.min(file.size, start + chunk.size))} / ${humanSize(file.size)}`;
+    }
+    await api(`/api/uploads/${upload.id}/complete`, { method: 'POST', body: {} });
+    await api('/api/imports', { method: 'POST', body: { uploadId: upload.id, startAfter: $('#start-after-import').checked } });
+    toast('上传完成，正在校验和导入');
+    state.selectedFile = null;
+    switchView('overview');
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+  }
+}
+
+async function loadConfig() {
+  try {
+    state.config = await api('/api/config');
+    $('#memory-min').value = state.config.server.memoryMin;
+    $('#memory-max').value = state.config.server.memoryMax;
+    $('#launcher-jar').value = state.config.server.launcherJar;
+    $('#java-args').value = state.config.server.javaArgs.join('\n');
+    $('#auto-start').checked = state.config.server.autoStart;
+    $('#snapshot-enabled').checked = state.config.snapshots.enabled;
+    $('#snapshot-interval').value = state.config.snapshots.intervalMinutes;
+    $('#snapshot-keep').value = state.config.snapshots.keep;
+    $('#snapshot-pause').value = state.config.snapshots.pauseSeconds;
+  } catch (error) { toast(error.message, true); }
+}
+
+$('#login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('#login-error').textContent = '';
+  try {
+    await api('/api/login', { method: 'POST', body: { password: $('#password').value } });
+    $('#password').value = '';
+    showApp();
+  } catch (error) { $('#login-error').textContent = error.message; }
+});
+
+$$('[data-view]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
+$$('[data-view-link]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.viewLink)));
+$('#logout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST', body: {} }); showLogin(); });
+$('#start-server').addEventListener('click', () => action('/api/server/start', '服务器正在启动'));
+$('#stop-server').addEventListener('click', () => action('/api/server/stop', '服务器已安全停止'));
+$('#restart-server').addEventListener('click', () => action('/api/server/restart', '服务器正在重新启动'));
+$('#quick-toggle').addEventListener('click', () => action(state.status?.state === 'running' ? '/api/server/stop' : '/api/server/start', '操作已执行'));
+$('#quick-snapshot').addEventListener('click', () => createSnapshot('manual'));
+$('#new-snapshot').addEventListener('click', () => createSnapshot('manual'));
+$('#create-export').addEventListener('click', () => createSnapshot('migration-export'));
+
+$('#archive-file').addEventListener('change', (event) => {
+  state.selectedFile = event.target.files[0] || null;
+  $('#upload-import').disabled = !state.selectedFile;
+  if (state.selectedFile) {
+    $('#upload-progress').classList.remove('hidden');
+    $('#upload-name').textContent = state.selectedFile.name;
+    $('#upload-detail').textContent = humanSize(state.selectedFile.size);
+    $('#upload-percent').textContent = '0%';
+    $('#upload-bar').style.width = '0%';
+  }
+});
+$('#upload-import').addEventListener('click', uploadAndImport);
+
+$('#snapshot-list').addEventListener('click', async (event) => {
+  const restore = event.target.closest('[data-restore]');
+  const remove = event.target.closest('[data-delete]');
+  try {
+    if (restore && confirm(`恢复 ${restore.dataset.restore}？当前服务器会停止，并先创建救援快照。`)) {
+      await api(`/api/snapshots/${encodeURIComponent(restore.dataset.restore)}/restore`, { method: 'POST', body: { startAfter: true } });
+      toast('恢复任务已经开始');
+    }
+    if (remove && confirm(`永久删除 ${remove.dataset.delete}？`)) {
+      await api(`/api/snapshots/${encodeURIComponent(remove.dataset.delete)}`, { method: 'DELETE' });
+      toast('快照已删除');
+    }
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+});
+
+$('#command-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = $('#command-input');
+  const command = input.value.trim();
+  if (!command) return;
+  try {
+    await api('/api/server/command', { method: 'POST', body: { command } });
+    input.value = '';
+  } catch (error) { toast(error.message, true); }
+});
+$('#clear-console').addEventListener('click', () => { $('#console-output').innerHTML = '<p class="system">显示已清空，新的日志会继续出现。</p>'; });
+
+$('#settings-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const current = state.config || await api('/api/config');
+    const next = {
+      ...current,
+      server: {
+        ...current.server,
+        memoryMin: $('#memory-min').value.trim(),
+        memoryMax: $('#memory-max').value.trim(),
+        launcherJar: $('#launcher-jar').value.trim(),
+        javaArgs: $('#java-args').value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
+        autoStart: $('#auto-start').checked
+      },
+      snapshots: {
+        ...current.snapshots,
+        enabled: $('#snapshot-enabled').checked,
+        intervalMinutes: Number($('#snapshot-interval').value),
+        keep: Number($('#snapshot-keep').value),
+        pauseSeconds: Number($('#snapshot-pause').value)
+      }
+    };
+    state.config = await api('/api/config', { method: 'PUT', body: next });
+    toast('设置已保存，内存和 JAR 设置会在下次启动时生效');
+  } catch (error) { toast(error.message, true); }
+});
+
+const session = await api('/api/session').catch(() => ({ authenticated: false }));
+if (session.authenticated) showApp(); else showLogin();

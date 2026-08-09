@@ -1,0 +1,266 @@
+# MC Portable Launcher
+
+一个面向朋友小型联机服的 Docker 化网页启动器。启动器本身可以随时重新下载，Minecraft 世界、模组、插件和配置保存在独立数据目录中，并能导出为可迁移的 `.mcpack` 文件。
+
+项目不依赖数据库，也不需要在 Linux 主机上单独安装 Java。网页执行器和 Java 21 运行环境位于同一个 Docker 容器中。
+
+## 功能
+
+- 从网页启动、停止和重启 Minecraft Java 服务端
+- 实时查看日志并执行服务端命令
+- 分片上传大型 `.mcpack`、`.tar.gz`、`.tgz` 或 `.zip` 文件
+- 导入后自动识别 Fabric、Paper、Purpur 或普通服务端 JAR
+- 定时和手动创建完整服务器快照
+- 自动只保留最近若干份快照
+- 下载快照，在另一台 Linux 服务器上重新导入
+- 恢复历史快照，恢复前自动创建救援快照
+- 导入新数据前自动保存当前服务器
+- 所有持久数据与程序代码分离
+
+## 数据模型
+
+默认持久化目录是项目中的 `data/`：
+
+```text
+data/
+├── server/       # 当前 Minecraft 完整服务端目录
+├── snapshots/    # 可下载的滚动 .mcpack 快照
+├── uploads/      # 分片上传临时文件
+└── state/        # 启动器配置和导入暂存目录
+```
+
+`data/server/` 会保留整个服务器目录，包括：
+
+- 世界、下界、末地及 datapacks
+- `mods/`、`plugins/` 和它们的配置
+- `server.properties`
+- 白名单、OP、封禁和玩家缓存
+- Fabric、Forge、Paper 等服务端启动文件及依赖
+- 服务端资源包和自定义脚本
+
+快照默认排除 `logs/`、`crash-reports/`、缓存和运行时的 `session.lock`。
+
+## 环境要求
+
+- 64 位 Linux
+- Docker Engine
+- Docker Compose v2 插件
+- 建议至少 2GB 可用内存，以及能够容纳当前数据和一份额外快照的磁盘空间
+
+不需要在宿主机安装 Node.js 或 Java。
+
+## 快速开始
+
+```bash
+git clone https://github.com/YOUR_NAME/mc-portable-launcher.git
+cd mc-portable-launcher
+./install.sh
+```
+
+首次运行时，脚本会创建 `.env` 并显示随机生成的管理密码。随后访问：
+
+```text
+http://服务器IP:8080
+```
+
+Minecraft 客户端默认连接：
+
+```text
+服务器IP:25565
+```
+
+如果不使用安装脚本，也可以手动配置：
+
+```bash
+cp .env.example .env
+# 编辑 .env，至少修改 LAUNCHER_PASSWORD
+docker compose up -d --build
+```
+
+## 导入已有服务器
+
+### 方法一：已有 `.mcpack` 或压缩包
+
+1. 启动管理容器并打开网页。
+2. 进入“迁移数据”。
+3. 选择 `.mcpack`、`.tar.gz`、`.tgz` 或 `.zip`。
+4. 点击“上传并导入”。
+5. 系统完成校验、解压和安装后自动启动 Minecraft。
+
+压缩包可以直接包含 `server.properties`、世界和 JAR，也可以在最外层多包一层目录。启动器会自动处理单个顶层目录。
+
+### 方法二：将传统服务端目录打包
+
+先安全停止旧服务器，然后在启动器项目中执行：
+
+```bash
+./scripts/package-server.sh /path/to/old-minecraft-server
+```
+
+如果旧机器已经有 Node.js 18.18 或更高版本，可以先执行可选的完整性检查：
+
+```bash
+npm run validate:server -- /path/to/old-minecraft-server
+```
+
+检查会读取 JAR 的 ZIP 目录和世界 region 文件头，提前发现复制中断或被截断的数据。即使未手动执行，网页导入时也会自动完成相同检查。检查失败时不要继续迁移，应从原服务器或可靠备份重新复制。
+
+脚本会在当前目录生成：
+
+```text
+minecraft-server-YYYYMMDD-HHMMSS.mcpack
+```
+
+在新服务器网页中上传这个文件即可。也可以指定输出路径：
+
+```bash
+./scripts/package-server.sh /path/to/old-server /path/to/backup.mcpack
+```
+
+不要在旧 Minecraft 进程仍在写入世界时直接打包。如果无法停止，应先在控制台执行 `save-all flush`。
+
+## 快照机制
+
+默认设置：
+
+- Minecraft 运行期间每 180 分钟创建一次快照
+- 只保留最近 5 份
+- 快照前执行 `save-off` 和 `save-all flush`
+- 归档完成后执行 `save-on`
+
+间隔和保留数量可以在“运行设置”中修改。最旧快照超过保留数量后会从本机永久删除。
+
+快照存储在当前 Linux 服务器上，并不是异地备份。如果服务器可能被直接销毁，请定期在“世界快照”页面下载最新 `.mcpack` 到自己的电脑或其他存储设备。
+
+## 换服务器
+
+在旧服务器上：
+
+1. 打开“迁移数据”。
+2. 创建可迁移快照。
+3. 等待任务完成。
+4. 在“世界快照”中下载最新 `.mcpack`。
+
+在新服务器上：
+
+1. 克隆本项目并运行 `./install.sh`。
+2. 打开网页并进入“迁移数据”。
+3. 上传刚才下载的 `.mcpack`。
+4. 保持“导入完成后立即启动”开启。
+5. 等待任务显示完成，然后使用新服务器 IP 联机。
+
+## 配置
+
+### `.env`
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `LAUNCHER_PASSWORD` | 必填 | 网页管理密码，至少 8 个字符 |
+| `WEB_PORT` | `8080` | 宿主机网页端口 |
+| `MC_PORT` | `25565` | 宿主机 Minecraft 端口 |
+| `SECURE_COOKIE` | `false` | 使用 HTTPS 时设置为 `true` |
+
+### 网页运行设置
+
+- 最小和最大 Java 内存
+- 指定服务端启动 JAR，留空时自动识别
+- 额外 Java 参数
+- 管理容器启动后自动启动 Minecraft
+- 快照间隔、保留数量和保存等待时间
+
+设置保存在 `data/state/config.json`，更新或重建容器不会丢失。
+
+## 服务端 JAR 自动识别
+
+启动器按以下优先级查找根目录中的文件：
+
+1. `fabric-server-launch.jar`
+2. `paper*.jar`
+3. `purpur*.jar`
+4. `server.jar`
+5. `forge*.jar`
+6. 其他 `.jar`
+
+如果自动结果不正确，在“运行设置”中填写准确文件名。需要使用 `run.sh` 的特殊 Forge 安装，可以通过后续启动适配器扩展；当前版本优先支持能够通过 `java -jar` 启动的服务端。
+
+## 常用 Docker 命令
+
+```bash
+# 查看管理容器日志
+docker compose logs -f
+
+# 更新代码后重建
+git pull
+docker compose up -d --build
+
+# 停止整个管理容器
+docker compose down
+
+# 查看状态
+docker compose ps
+```
+
+不要使用 `docker compose down -v`，也不要手动删除 `data/`，除非已经确认世界数据有其他备份。
+
+## 安全建议
+
+- 使用私有网络、Tailscale 或带 HTTPS 的反向代理访问管理页面。
+- 不要直接向公网暴露 8080，除非已经配置防火墙和 HTTPS。
+- `.env`、`data/` 和 `.mcpack` 已被 Git 忽略，不要将世界或密码提交到代码仓库。
+- 使用 Minecraft 正版验证时，将 `server.properties` 中的 `online-mode` 设置为 `true`。
+- 导入功能只允许归档内的相对路径，并拒绝符号链接；仍应只导入自己信任的服务器文件。
+
+## 本地开发
+
+需要 Node.js 18.18 或更高版本：
+
+```bash
+npm run dev
+```
+
+开发模式默认使用：
+
+```text
+地址：http://localhost:8080
+密码：minecraft
+数据：./data
+```
+
+执行检查和测试：
+
+```bash
+npm run check
+npm test
+```
+
+项目仅使用 Node.js 标准库，生产运行没有 npm 第三方依赖。
+
+## 代码结构与扩展
+
+```text
+src/
+├── index.js              # 依赖装配与进程生命周期
+├── http-server.js        # HTTP API、认证和静态页面
+├── server-manager.js     # Java 子进程和控制台
+├── snapshot-manager.js   # 定时快照、保留和恢复
+├── archive-manager.js    # 安全解压与原子数据替换
+├── upload-manager.js     # 可恢复的分片上传基础
+├── import-manager.js     # 导入事务流程
+├── config.js             # 持久配置和验证
+└── task-manager.js       # 后台任务状态
+```
+
+各模块通过构造函数注入依赖，方便增加：
+
+- S3、OSS、WebDAV 等外部快照存储适配器
+- Forge `run.sh`、Bedrock 或其他启动适配器
+- RCON、在线玩家和资源监控
+- 多实例管理
+- 更完整的用户和权限系统
+
+## 当前限制
+
+- 一套启动器只管理一个正在运行的 Minecraft 实例。
+- 快照是完整归档，不是增量备份；保留数量应根据磁盘大小设置。
+- 后台任务在管理容器重启后不会继续，但已完成的快照和服务器数据不会丢失。
+- 网页认证是适合小型私人服务器的单密码模式，不面向公共托管平台。

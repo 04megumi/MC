@@ -1,0 +1,21 @@
+services:
+  mc-launcher:
+    build:
+      context: .
+    image: mc-portable-launcher:local
+    container_name: mc-portable-launcher
+    restart: unless-stopped
+    stop_grace_period: 2m
+    environment:
+      DATA_DIR: /data
+      HOST: 0.0.0.0
+      PORT: 8080
+      LAUNCHER_PASSWORD: ${LAUNCHER_PASSWORD:?Set LAUNCHER_PASSWORD in .env}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+      - "${MC_PORT:-25565}:25565/tcp"
+    volumes:
+      - ./data:/data
+    init: true
+

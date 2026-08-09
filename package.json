@@ -1,0 +1,17 @@
+{
+  "name": "mc-portable-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A portable, Docker-first Minecraft server launcher with a web UI and rolling snapshots.",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "LAUNCHER_PASSWORD=minecraft DATA_DIR=./data node --watch src/index.js",
+    "check": "node --check src/index.js && node --check public/app.js",
+    "test": "node --test",
+    "validate:server": "node scripts/validate-server.mjs"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}
