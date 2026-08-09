@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>方块舱 · MC Server</title>
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=0.2.0">
   </head>
   <body>
     <div class="noise"></div>
@@ -33,7 +33,7 @@
         </div>
         <nav>
           <button class="nav-item active" data-view="overview"><span>◫</span>总览</button>
-          <button class="nav-item" data-view="data"><span>⇅</span>迁移数据</button>
+          <button class="nav-item" data-view="data"><span>⇅</span>数据管理</button>
           <button class="nav-item" data-view="snapshots"><span>◷</span>世界快照</button>
           <button class="nav-item" data-view="console"><span>›_</span>控制台</button>
           <button class="nav-item" data-view="settings"><span>⚙</span>运行设置</button>
@@ -88,36 +88,79 @@
 
         <section id="view-data" class="view">
           <div class="section-intro">
-            <div><p class="eyebrow">PORTABLE DATA</p><h1>把完整世界带到这里</h1></div>
-            <p>支持 `.mcpack`、`.tar.gz`、`.tgz` 和 `.zip`。文件会分片上传，不占用浏览器或服务端内存。</p>
+            <div><p class="eyebrow">WORLD & MODS</p><h1>管理游戏内容</h1></div>
+            <p>只换地图、只加模组，或迁移完整服务器。选择要做的事情即可，上传大文件时会自动分片。</p>
           </div>
-          <div class="two-column">
-            <article class="panel upload-panel">
-              <div class="panel-head"><div><p class="eyebrow">IMPORT</p><h3>上传服务器数据</h3></div><span class="step">01</span></div>
-              <label id="drop-zone" class="drop-zone">
-                <input id="archive-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
-                <span class="upload-icon">⇧</span>
-                <strong>选择完整服务端归档</strong>
-                <small>可上传超大文件，支持分片进度</small>
+          <div class="resource-summary">
+            <div><span>当前世界</span><strong id="current-world">正在读取…</strong></div>
+            <div><span>已安装模组</span><strong id="current-mods">正在读取…</strong></div>
+            <p>导入世界或模组前，系统会停止游戏并自动留一份完整安全快照。</p>
+          </div>
+
+          <div class="resource-grid">
+            <article class="panel resource-card accent-world">
+              <div class="resource-icon">▦</div>
+              <div class="resource-copy"><p class="eyebrow">WORLD</p><h3>世界地图</h3><p>导入一个包含 <code>level.dat</code> 的世界压缩包，只替换当前地图，不影响模组和服务端配置。</p></div>
+              <label class="file-picker">
+                <input id="world-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
+                <span id="world-file-label">选择世界压缩包</span><b>浏览</b>
               </label>
-              <div id="upload-progress" class="progress-wrap hidden">
-                <div class="progress-meta"><span id="upload-name">等待文件</span><strong id="upload-percent">0%</strong></div>
-                <div class="progress-bar"><i id="upload-bar"></i></div>
-                <small id="upload-detail">准备上传</small>
+              <div id="world-progress" class="progress-wrap hidden">
+                <div class="progress-meta"><span id="world-progress-name">准备上传</span><strong id="world-percent">0%</strong></div>
+                <div class="progress-bar"><i id="world-bar"></i></div>
+                <small id="world-detail">等待开始</small>
               </div>
-              <label class="toggle-line"><input id="start-after-import" type="checkbox" checked><span>导入完成后立即启动</span></label>
-              <button id="upload-import" class="button primary wide" disabled>上传并导入</button>
+              <div class="card-actions">
+                <button id="import-world" class="button primary" disabled>导入并启用</button>
+                <a class="button ghost" href="/api/resources/world/export">导出当前世界</a>
+              </div>
             </article>
 
-            <article class="panel export-panel">
-              <div class="panel-head"><div><p class="eyebrow">EXPORT</p><h3>导出当前服务器</h3></div><span class="step">02</span></div>
-              <div class="export-visual"><div class="archive-box">MC<small>PACK</small></div><div class="arrow-line">→</div><div class="device-box">⇩</div></div>
-              <p>先创建一个包含世界、模组、配置和玩家数据的完整快照，然后在“世界快照”中下载。</p>
-              <button id="create-export" class="button primary wide">创建可迁移快照</button>
-              <button class="button ghost wide" data-view-link="snapshots">查看并下载已有快照</button>
+            <article class="panel resource-card accent-mods">
+              <div class="resource-icon">⬡</div>
+              <div class="resource-copy"><p class="eyebrow">MODS</p><h3>模组</h3><p>可一次选择多个 `.jar`，也可以上传装有模组的压缩包。已有同名模组会被更新。</p></div>
+              <label class="file-picker">
+                <input id="mods-file" type="file" multiple accept=".jar,.mcpack,.tar.gz,.tgz,.zip,application/java-archive,application/gzip,application/zip">
+                <span id="mods-file-label">选择一个或多个模组</span><b>浏览</b>
+              </label>
+              <div id="mods-progress" class="progress-wrap hidden">
+                <div class="progress-meta"><span id="mods-progress-name">准备上传</span><strong id="mods-percent">0%</strong></div>
+                <div class="progress-bar"><i id="mods-bar"></i></div>
+                <small id="mods-detail">等待开始</small>
+              </div>
+              <div class="card-actions">
+                <button id="import-mods" class="button primary" disabled>安装并重启</button>
+                <a class="button ghost" href="/api/resources/mods/export">导出全部模组</a>
+              </div>
             </article>
           </div>
-          <div class="notice"><span>i</span><p><strong>导入安全策略</strong> 系统会先校验归档，并在替换现有数据前自动创建救援快照。导入包不会覆盖启动器密码或 HTTPS 配置。</p></div>
+
+          <details class="panel advanced-transfer">
+            <summary><span><strong>完整服务器迁移</strong><small>换机器时使用，包含世界、模组、配置和玩家数据</small></span><i>展开</i></summary>
+            <div class="advanced-content">
+              <div>
+                <h3>导入完整服务器</h3>
+                <p>支持 `.mcpack`、`.tar.gz`、`.tgz` 和 `.zip`，会替换当前整个服务端目录。</p>
+                <label class="file-picker">
+                  <input id="archive-file" type="file" accept=".mcpack,.tar.gz,.tgz,.zip,application/gzip,application/zip">
+                  <span id="archive-file-label">选择完整服务端归档</span><b>浏览</b>
+                </label>
+                <div id="upload-progress" class="progress-wrap hidden">
+                  <div class="progress-meta"><span id="upload-name">等待文件</span><strong id="upload-percent">0%</strong></div>
+                  <div class="progress-bar"><i id="upload-bar"></i></div>
+                  <small id="upload-detail">准备上传</small>
+                </div>
+                <button id="upload-import" class="button primary wide" disabled>上传并迁移完整服务器</button>
+              </div>
+              <div>
+                <h3>导出完整服务器</h3>
+                <p>创建一个可下载的 `.mcpack` 快照，用于在其他机器上恢复所有游戏数据。</p>
+                <button id="create-export" class="button primary wide">创建完整迁移包</button>
+                <button class="button ghost wide" data-view-link="snapshots">前往快照下载</button>
+              </div>
+            </div>
+          </details>
+          <div class="notice"><span>i</span><p><strong>文件准备</strong> 浏览器不能直接上传文件夹。请先把 `world` 文件夹压缩为 ZIP；模组可以直接多选 JAR，无需压缩。</p></div>
         </section>
 
         <section id="view-snapshots" class="view">
@@ -169,7 +212,6 @@
     </div>
 
     <div id="toast" class="toast hidden"></div>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/app.js?v=0.2.0"></script>
   </body>
 </html>
-

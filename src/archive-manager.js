@@ -64,7 +64,8 @@ export class ArchiveManager {
     return stat(outputFile);
   }
 
-  async extractArchive(archiveFile) {
+  async extractArchive(archiveFile, options = {}) {
+    const { validateServer = true } = options;
     const type = archiveType(archiveFile);
     const staging = await mkdtemp(path.join(this.stagingDirectory, 'import-'));
     try {
@@ -81,7 +82,7 @@ export class ArchiveManager {
       await this.#removeMacMetadata(staging);
       const root = await this.#unwrapRoot(staging);
       await this.#rejectLinks(root);
-      await this.#validateServerRoot(root);
+      if (validateServer) await this.#validateServerRoot(root);
       return { staging, root };
     } catch (error) {
       await rm(staging, { recursive: true, force: true });

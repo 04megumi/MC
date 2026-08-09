@@ -4,8 +4,11 @@ const state = {
   config: null,
   snapshots: [],
   tasks: [],
+  resources: null,
   logId: 0,
   selectedFile: null,
+  worldFile: null,
+  modFiles: [],
   polling: null
 };
 
@@ -67,6 +70,13 @@ function duration(seconds) {
 }
 
 const stateNames = { running: '运行中', starting: '启动中', stopping: '停止中', stopped: '已停止', crashed: '异常退出' };
+const taskNames = {
+  snapshot: '创建快照',
+  restore: '恢复快照',
+  import: '迁移服务器',
+  'world-import': '导入世界',
+  'mods-import': '安装模组'
+};
 
 function renderStatus() {
   if (!state.status) return;
@@ -91,6 +101,14 @@ function renderStatus() {
   $('#console-status').textContent = running ? 'CONNECTED' : 'DISCONNECTED';
 }
 
+function renderResources() {
+  if (!state.resources) return;
+  $('#current-world').textContent = state.resources.world.available
+    ? state.resources.world.name
+    : `${state.resources.world.name}（未找到）`;
+  $('#current-mods').textContent = `${state.resources.mods.count} 个`;
+}
+
 function renderTasks() {
   const list = $('#task-list');
   if (!state.tasks.length) {
@@ -103,7 +121,7 @@ function renderTasks() {
   list.className = 'task-list';
   list.innerHTML = state.tasks.slice(0, 6).map((task) => `
     <div class="task-item ${task.status}">
-      <strong>${escapeHtml(task.type)}</strong>
+      <strong>${escapeHtml(taskNames[task.type] || task.type)}</strong>
       <div><span>${escapeHtml(task.message)}</span><div class="mini-progress"><i style="width:${task.progress}%"></i></div></div>
       <small>${new Date(task.createdAt).toLocaleString()}</small>
     </div>`).join('');
@@ -143,9 +161,11 @@ async function refreshAll() {
   try {
     const payload = await api('/api/status');
     state.status = payload.server;
+    state.resources = payload.resources;
     state.snapshots = payload.snapshots;
     state.tasks = payload.tasks;
     renderStatus();
+    renderResources();
     renderTasks();
     renderSnapshots();
     await refreshLogs();
@@ -182,7 +202,7 @@ async function action(path, success) {
 function switchView(name) {
   $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
   $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
-  const titles = { overview: '服务器总览', data: '迁移数据', snapshots: '世界快照', console: '实时控制台', settings: '运行设置' };
+  const titles = { overview: '服务器总览', data: '数据管理', snapshots: '世界快照', console: '实时控制台', settings: '运行设置' };
   $('#page-title').textContent = titles[name];
   if (name === 'settings') loadConfig();
 }
@@ -222,6 +242,80 @@ async function uploadAndImport() {
     toast('上传完成，正在校验和导入');
     state.selectedFile = null;
     switchView('overview');
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+  }
+}
+
+async function uploadFile(file, progress) {
+  const upload = await api('/api/uploads', { method: 'POST', body: { name: file.name, size: file.size } });
+  for (let index = 0; index < upload.chunks; index += 1) {
+    const start = index * upload.chunkSize;
+    const chunk = file.slice(start, Math.min(file.size, start + upload.chunkSize));
+    await api(`/api/uploads/${upload.id}/chunks/${index}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: chunk
+    });
+    progress(Math.min(file.size, start + chunk.size), file.size);
+  }
+  await api(`/api/uploads/${upload.id}/complete`, { method: 'POST', body: {} });
+  return upload.id;
+}
+
+function updateResourceProgress(kind, name, loaded, total) {
+  const percent = Math.round((loaded / total) * 100);
+  $(`#${kind}-progress`).classList.remove('hidden');
+  $(`#${kind}-progress-name`).textContent = name;
+  $(`#${kind}-percent`).textContent = `${percent}%`;
+  $(`#${kind}-bar`).style.width = `${percent}%`;
+  $(`#${kind}-detail`).textContent = `${humanSize(loaded)} / ${humanSize(total)}`;
+}
+
+async function importWorld() {
+  if (!state.worldFile) return;
+  const button = $('#import-world');
+  button.disabled = true;
+  try {
+    const uploadId = await uploadFile(state.worldFile, (loaded, total) => {
+      updateResourceProgress('world', state.worldFile.name, loaded, total);
+    });
+    await api('/api/resources/world/import', { method: 'POST', body: { uploadId, startAfter: true } });
+    toast('世界上传完成，正在创建安全快照并替换地图');
+    state.worldFile = null;
+    $('#world-file').value = '';
+    $('#world-file-label').textContent = '选择世界压缩包';
+    switchView('overview');
+    await refreshAll();
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+  }
+}
+
+async function importMods() {
+  if (!state.modFiles.length) return;
+  const button = $('#import-mods');
+  button.disabled = true;
+  try {
+    const total = state.modFiles.reduce((sum, file) => sum + file.size, 0);
+    let completed = 0;
+    const uploadIds = [];
+    for (const file of state.modFiles) {
+      const uploadId = await uploadFile(file, (loaded) => {
+        updateResourceProgress('mods', `正在上传 ${file.name}`, completed + loaded, total);
+      });
+      uploadIds.push(uploadId);
+      completed += file.size;
+    }
+    await api('/api/resources/mods/import', { method: 'POST', body: { uploadIds, startAfter: true } });
+    toast('模组上传完成，正在安装并重启服务器');
+    state.modFiles = [];
+    $('#mods-file').value = '';
+    $('#mods-file-label').textContent = '选择一个或多个模组';
+    switchView('overview');
+    await refreshAll();
   } catch (error) {
     toast(error.message, true);
     button.disabled = false;
@@ -268,6 +362,7 @@ $('#archive-file').addEventListener('change', (event) => {
   state.selectedFile = event.target.files[0] || null;
   $('#upload-import').disabled = !state.selectedFile;
   if (state.selectedFile) {
+    $('#archive-file-label').textContent = state.selectedFile.name;
     $('#upload-progress').classList.remove('hidden');
     $('#upload-name').textContent = state.selectedFile.name;
     $('#upload-detail').textContent = humanSize(state.selectedFile.size);
@@ -276,6 +371,21 @@ $('#archive-file').addEventListener('change', (event) => {
   }
 });
 $('#upload-import').addEventListener('click', uploadAndImport);
+
+$('#world-file').addEventListener('change', (event) => {
+  state.worldFile = event.target.files[0] || null;
+  $('#import-world').disabled = !state.worldFile;
+  $('#world-file-label').textContent = state.worldFile ? state.worldFile.name : '选择世界压缩包';
+});
+$('#mods-file').addEventListener('change', (event) => {
+  state.modFiles = [...event.target.files];
+  $('#import-mods').disabled = state.modFiles.length === 0;
+  $('#mods-file-label').textContent = state.modFiles.length
+    ? `${state.modFiles.length} 个文件 · ${humanSize(state.modFiles.reduce((sum, file) => sum + file.size, 0))}`
+    : '选择一个或多个模组';
+});
+$('#import-world').addEventListener('click', importWorld);
+$('#import-mods').addEventListener('click', importMods);
 
 $('#snapshot-list').addEventListener('click', async (event) => {
   const restore = event.target.closest('[data-restore]');

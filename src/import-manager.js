@@ -11,8 +11,8 @@ export class ImportManager {
   }
 
   importUpload(uploadId, startAfter = true) {
-    if (this.taskManager.hasRunning('import') || this.taskManager.hasRunning('restore')) {
-      throw new Error('An import or restore is already running');
+    if (['import', 'restore', 'snapshot', 'world-import', 'mods-import'].some((type) => this.taskManager.hasRunning(type))) {
+      throw new Error('Another data or snapshot task is already running');
     }
     return this.taskManager.create('import', async (progress) => {
       const archive = await this.uploadManager.resolve(uploadId);

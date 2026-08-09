@@ -4,6 +4,7 @@ import { ArchiveManager } from './archive-manager.js';
 import { ConfigStore } from './config.js';
 import { HttpServer } from './http-server.js';
 import { ImportManager } from './import-manager.js';
+import { ResourceManager } from './resource-manager.js';
 import { ServerManager } from './server-manager.js';
 import { SnapshotManager } from './snapshot-manager.js';
 import { TaskManager } from './task-manager.js';
@@ -46,13 +47,23 @@ const snapshotManager = new SnapshotManager({
 });
 await snapshotManager.initialize();
 const importManager = new ImportManager({ uploadManager, archiveManager, snapshotManager, serverManager, taskManager });
+const resourceManager = new ResourceManager({
+  serverDirectory,
+  stateDirectory,
+  uploadManager,
+  archiveManager,
+  snapshotManager,
+  serverManager,
+  taskManager
+});
+await resourceManager.initialize();
 
 const httpServer = new HttpServer({
   password: process.env.LAUNCHER_PASSWORD,
   port: Number(process.env.PORT) || 8080,
   host: process.env.HOST || '0.0.0.0',
   secureCookie: process.env.SECURE_COOKIE === 'true',
-  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager }
+  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager, resourceManager }
 });
 await httpServer.listen();
 
@@ -80,4 +91,3 @@ async function shutdown(signal) {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
-

@@ -126,7 +126,7 @@ export class HttpServer {
   }
 
   async #api(request, response, url) {
-    const { serverManager, snapshotManager, uploadManager, importManager, taskManager, configStore } = this.managers;
+    const { serverManager, snapshotManager, uploadManager, importManager, resourceManager, taskManager, configStore } = this.managers;
 
     if (request.method === 'POST' && url.pathname === '/api/logout') {
       const token = cookies(request).mc_session;
@@ -137,6 +137,7 @@ export class HttpServer {
     if (request.method === 'GET' && url.pathname === '/api/status') {
       return json(response, 200, {
         server: serverManager.status(),
+        resources: await resourceManager.status(),
         snapshots: await snapshotManager.list(),
         tasks: taskManager.list().slice(0, 10)
       });
@@ -203,6 +204,18 @@ export class HttpServer {
     if (request.method === 'POST' && url.pathname === '/api/imports') {
       const body = await readJson(request);
       return json(response, 202, { task: importManager.importUpload(body.uploadId, body.startAfter !== false) });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/resources/world/import') {
+      const body = await readJson(request);
+      return json(response, 202, { task: resourceManager.importWorld(body.uploadId, body.startAfter !== false) });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/resources/mods/import') {
+      const body = await readJson(request);
+      return json(response, 202, { task: resourceManager.importMods(body.uploadIds, body.startAfter !== false) });
+    }
+    const resourceExport = routeMatch(url.pathname, /^\/api\/resources\/(world|mods)\/export$/);
+    if (request.method === 'GET' && resourceExport) {
+      return resourceManager.streamExport(response, resourceExport[0]);
     }
     if (request.method === 'GET' && url.pathname === '/api/tasks') {
       return json(response, 200, { tasks: taskManager.list() });
