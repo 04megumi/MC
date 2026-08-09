@@ -3,11 +3,11 @@ import test from 'node:test';
 import { HttpServer } from '../src/http-server.js';
 import { TaskManager } from '../src/task-manager.js';
 
-test('HttpServer accepts the default root password and schedules web shutdown', async () => {
+test('HttpServer accepts the configured password and schedules web shutdown', async () => {
   let shutdown;
   const shutdownRequested = new Promise((resolve) => { shutdown = resolve; });
   const server = new HttpServer({
-    password: 'root',
+    password: 'test-password',
     port: 0,
     host: '127.0.0.1',
     secureCookie: false,
@@ -21,7 +21,7 @@ test('HttpServer accepts the default root password and schedules web shutdown', 
     const login = await fetch(`${base}/api/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', connection: 'close' },
-      body: JSON.stringify({ password: 'root' })
+      body: JSON.stringify({ password: 'test-password' })
     });
     assert.equal(login.status, 200);
     const cookie = login.headers.get('set-cookie').split(';', 1)[0];
@@ -37,13 +37,13 @@ test('HttpServer accepts the default root password and schedules web shutdown', 
   }
 });
 
-test('HttpServer rejects management passwords shorter than four characters', () => {
+test('HttpServer rejects management passwords shorter than eight characters', () => {
   assert.throws(() => new HttpServer({
-    password: 'abc',
+    password: 'short',
     port: 0,
     host: '127.0.0.1',
     secureCookie: false,
     managers: {},
     onShutdown: () => {}
-  }), /at least 4 characters/);
+  }), /at least 8 characters/);
 });

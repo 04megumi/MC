@@ -6,7 +6,7 @@
   "description": "A portable, Docker-first Minecraft server launcher with a web UI and rolling snapshots.",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "LAUNCHER_PASSWORD=root DATA_DIR=./data node --watch src/index.js",
+    "dev": "DATA_DIR=./data node --watch src/index.js",
     "check": "node --check src/index.js && node --check public/app.js",
     "test": "node --test",
     "validate:server": "node scripts/validate-server.mjs"

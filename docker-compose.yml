@@ -14,7 +14,7 @@ services:
       DATA_DIR: /data
       HOST: 0.0.0.0
       PORT: 8080
-      LAUNCHER_PASSWORD: root
+      LAUNCHER_PASSWORD: ${LAUNCHER_PASSWORD:?Set LAUNCHER_PASSWORD in .env}
       SECURE_COOKIE: ${SECURE_COOKIE:-false}
     ports:
       - "${WEB_PORT:-8080}:8080"

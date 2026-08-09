@@ -196,9 +196,14 @@ select_build_mirrors
 if [ ! -f .env ]; then
   cp .env.example .env
   chmod 600 .env
-  log "Created .env. The default management password is: root"
+  fail "Created .env. Set LAUNCHER_PASSWORD in $project_dir/.env, then run ./start.sh again."
 else
   log "Using the existing .env configuration"
+fi
+
+launcher_password=$(sed -n 's/^LAUNCHER_PASSWORD=//p' .env | tail -n 1)
+if [ "${#launcher_password}" -lt 8 ]; then
+  fail "Set LAUNCHER_PASSWORD to at least 8 characters in $project_dir/.env, then run ./start.sh again."
 fi
 
 mkdir -p data/server data/snapshots data/state data/uploads
@@ -215,5 +220,4 @@ log "Installation completed"
 run_docker compose ps
 printf '\nWeb panel: http://%s:%s\n' "$server_ip" "$web_port"
 printf 'Minecraft: %s:%s\n' "$server_ip" "$(sed -n 's/^MC_PORT=//p' .env | tail -n 1)"
-printf 'Management password: root\n'
 printf 'Logs: docker compose logs -f\n'

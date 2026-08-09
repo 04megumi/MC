@@ -59,7 +59,7 @@ function routeMatch(pathname, expression) {
 
 export class HttpServer {
   constructor({ password, port, host, secureCookie, managers, onShutdown }) {
-    if (!password || password.length < 4) throw new Error('LAUNCHER_PASSWORD must contain at least 4 characters');
+    if (!password || password.length < 8) throw new Error('LAUNCHER_PASSWORD must contain at least 8 characters');
     this.passwordHash = hash(password);
     this.port = port;
     this.host = host;
