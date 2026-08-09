@@ -44,7 +44,6 @@ else
   git clone --branch "$branch" --depth 1 "$repository" "$install_directory"
 fi
 
-chmod +x "$install_directory/install.sh"
+chmod +x "$install_directory/install.sh" "$install_directory/start.sh"
 log "Installing dependencies and starting the panel"
-exec "$install_directory/install.sh"
-
+exec "$install_directory/start.sh"

@@ -2,7 +2,7 @@
 
 一个面向朋友小型联机服的 Docker 化网页启动器。启动器本身可以随时重新下载，Minecraft 世界、模组、插件和配置保存在独立数据目录中，并能导出为可迁移的 `.mcpack` 文件。
 
-项目不依赖数据库，也不需要在 Linux 主机上单独安装 Java。网页执行器和 Java 21 运行环境位于同一个 Docker 容器中。
+项目不依赖数据库，也不需要在 Linux 主机上单独安装 Java。网页执行器和 Java 21 运行环境位于同一个 Docker 容器中。克隆项目后只需运行 `./start.sh`，其余 Minecraft 配置和数据操作均在网页完成。
 
 ## 功能
 
@@ -18,6 +18,7 @@
 - 恢复历史快照，恢复前自动创建救援快照
 - 导入新数据前自动保存当前服务器
 - 所有持久数据与程序代码分离
+- 从网页安全停止 Minecraft 和整个启动器
 
 ## 数据模型
 
@@ -53,34 +54,31 @@ data/
 
 ## 快速开始
 
-### Linux 一键安装
+### 克隆后一个命令启动
 
-支持 Ubuntu、Debian、OpenCloudOS 和 TencentOS：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/04megumi/MC/master/bootstrap.sh | sudo sh
-```
-
-脚本会自动安装 Git、Docker Engine、Buildx 和 Compose，下载项目到 `/opt/mc-portable-launcher`，启动 Docker 服务并构建网页管理器。
-
-如果项目已经下载，也可以直接运行：
+新机器先克隆项目：
 
 ```bash
-sudo ./install.sh
+git clone https://github.com/04megumi/MC.git
+cd MC
 ```
 
-### 手动下载项目
+以后无论首次安装还是重新启动，都只运行同一个命令：
 
 ```bash
-git clone https://github.com/YOUR_NAME/mc-portable-launcher.git
-cd mc-portable-launcher
-./install.sh
+./start.sh
 ```
 
-首次运行时，脚本会创建 `.env` 并显示随机生成的管理密码。随后访问：
+Ubuntu、Debian、OpenCloudOS 和 TencentOS 会在需要时请求 `sudo`，自动安装并启动 Docker。macOS 会自动尝试打开 Docker Desktop 并等待它准备完成。随后访问：
 
 ```text
 http://服务器IP:8080
+```
+
+默认管理密码：
+
+```text
+root
 ```
 
 Minecraft 客户端默认连接：
@@ -89,13 +87,13 @@ Minecraft 客户端默认连接：
 服务器IP:25565
 ```
 
-如果不使用安装脚本，也可以手动配置：
+如果机器上还没有 Git，也可以直接使用远程引导命令，它会下载项目并执行同一启动流程：
 
 ```bash
-cp .env.example .env
-# 编辑 .env，至少修改 LAUNCHER_PASSWORD
-docker compose up -d --build
+curl -fsSL https://raw.githubusercontent.com/04megumi/MC/master/bootstrap.sh | sudo sh
 ```
+
+`install.sh` 是 `start.sh` 内部使用的兼容入口，平时无需直接操作 Docker 或编辑配置文件。
 
 ## 导入已有服务器
 
@@ -175,7 +173,7 @@ minecraft-server-YYYYMMDD-HHMMSS.mcpack
 
 在新服务器上：
 
-1. 克隆本项目并运行 `./install.sh`。
+1. 克隆本项目并运行 `./start.sh`。
 2. 打开网页并进入“数据管理”，展开“完整服务器迁移”。
 3. 上传刚才下载的 `.mcpack`。
 4. 保持“导入完成后立即启动”开启。
@@ -187,7 +185,6 @@ minecraft-server-YYYYMMDD-HHMMSS.mcpack
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `LAUNCHER_PASSWORD` | 必填 | 网页管理密码，至少 8 个字符 |
 | `WEB_PORT` | `8080` | 宿主机网页端口 |
 | `MC_PORT` | `25565` | 宿主机 Minecraft 端口 |
 | `SECURE_COOKIE` | `false` | 使用 HTTPS 时设置为 `true` |
@@ -254,7 +251,7 @@ npm run dev
 
 ```text
 地址：http://localhost:8080
-密码：minecraft
+密码：root
 数据：./data
 ```
 
@@ -297,3 +294,16 @@ src/
 - 快照是完整归档，不是增量备份；保留数量应根据磁盘大小设置。
 - 后台任务在管理容器重启后不会继续，但已完成的快照和服务器数据不会丢失。
 - 网页认证是适合小型私人服务器的单密码模式，不面向公共托管平台。
+- 默认管理密码固定为 `root`，只适合可信内网；不要把 8080 管理端口直接暴露到公网。
+
+## 停止与再次启动
+
+在网页左侧底部点击“停止整个启动器”，系统会先安全关闭 Minecraft，再关闭网页管理容器。若有世界导入、快照等数据任务正在执行，系统会要求等待任务结束，避免破坏数据。
+
+启动器停止后，浏览器无法自行唤醒已经停止的程序。下次回到项目目录，再运行相同命令即可：
+
+```bash
+./start.sh
+```
+
+世界、模组、配置和快照都保存在 `data/`，停止、启动或重建容器都不会删除它们。

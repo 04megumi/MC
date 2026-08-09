@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>方块舱 · MC Server</title>
-    <link rel="stylesheet" href="/styles.css?v=0.2.0">
+    <link rel="stylesheet" href="/styles.css?v=0.3.0">
   </head>
   <body>
     <div class="noise"></div>
@@ -15,10 +15,10 @@
         <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <p class="eyebrow">MC PORTABLE LAUNCHER</p>
         <h1>欢迎回到方块舱</h1>
-        <p class="muted">输入部署时设置的管理密码。</p>
+        <p class="muted">默认管理密码为 <code>root</code>。</p>
         <label>
           <span>管理密码</span>
-          <input id="password" type="password" autocomplete="current-password" minlength="8" required autofocus>
+          <input id="password" type="password" autocomplete="current-password" minlength="4" required autofocus>
         </label>
         <button class="button primary wide" type="submit">进入控制台</button>
         <p id="login-error" class="form-error"></p>
@@ -41,6 +41,7 @@
         <div class="sidebar-foot">
           <div class="server-dot"><i id="sidebar-dot"></i><span id="sidebar-state">正在连接</span></div>
           <button id="logout" class="link-button">退出登录</button>
+          <button class="link-button shutdown-button" data-shutdown-launcher>停止整个启动器</button>
         </div>
       </aside>
 
@@ -207,11 +208,24 @@
             </article>
             <div class="settings-actions"><button class="button primary" type="submit">保存设置</button></div>
           </form>
+          <article class="panel shutdown-panel">
+            <div><h3>结束本次使用</h3><p>安全停止 Minecraft 和网页管理器，数据会完整保留。下次运行 <code>./start.sh</code> 恢复。</p></div>
+            <button class="button danger" data-shutdown-launcher>停止整个启动器</button>
+          </article>
         </section>
       </main>
     </div>
 
+    <section id="shutdown-screen" class="login-screen hidden">
+      <div class="login-card shutdown-card">
+        <div class="shutdown-icon">■</div>
+        <p class="eyebrow">LAUNCHER STOPPED</p>
+        <h1>启动器已安全停止</h1>
+        <p class="muted">Minecraft 与网页都已关闭。下次在项目目录执行 <code>./start.sh</code> 即可恢复，所有数据都会保留。</p>
+      </div>
+    </section>
+
     <div id="toast" class="toast hidden"></div>
-    <script type="module" src="/app.js?v=0.2.0"></script>
+    <script type="module" src="/app.js?v=0.3.0"></script>
   </body>
 </html>

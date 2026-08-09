@@ -106,6 +106,10 @@ root_docker_complete() {
     && as_root docker compose version >/dev/null 2>&1
 }
 
+if [ "$(uname -s)" = Linux ] && command -v docker >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+  as_root systemctl start docker >/dev/null 2>&1 || true
+fi
+
 if ! docker_complete && ! root_docker_complete; then
   install_docker
 fi
@@ -132,15 +136,9 @@ run_docker() {
 }
 
 if [ ! -f .env ]; then
-  if command -v openssl >/dev/null 2>&1; then
-    generated_password=$(openssl rand -base64 24 | tr -d '\n')
-  else
-    generated_password="mc-$(date +%s)-change-this-password"
-  fi
-  sed "s|replace-with-a-strong-password|$generated_password|" .env.example > .env
+  cp .env.example .env
   chmod 600 .env
-  log "Created .env. Save this management password:"
-  printf '%s\n' "$generated_password"
+  log "Created .env. The default management password is: root"
 else
   log "Using the existing .env configuration"
 fi
@@ -159,4 +157,5 @@ log "Installation completed"
 run_docker compose ps
 printf '\nWeb panel: http://%s:%s\n' "$server_ip" "$web_port"
 printf 'Minecraft: %s:%s\n' "$server_ip" "$(sed -n 's/^MC_PORT=//p' .env | tail -n 1)"
+printf 'Management password: root\n'
 printf 'Logs: docker compose logs -f\n'

@@ -63,7 +63,8 @@ const httpServer = new HttpServer({
   port: Number(process.env.PORT) || 8080,
   host: process.env.HOST || '0.0.0.0',
   secureCookie: process.env.SECURE_COOKIE === 'true',
-  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager, resourceManager }
+  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager, resourceManager },
+  onShutdown: () => shutdown('web panel')
 });
 await httpServer.listen();
 

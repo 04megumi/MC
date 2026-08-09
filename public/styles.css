@@ -48,6 +48,10 @@ nav { display: grid; gap: 7px; }
 .server-dot i { width: 8px; height: 8px; border-radius: 50%; background: #596059; box-shadow: 0 0 0 4px rgba(89,96,89,.12); }
 .server-dot i.running { background: var(--green); box-shadow: 0 0 0 4px rgba(183,243,74,.12), 0 0 18px rgba(183,243,74,.3); }
 .link-button { margin-top: 14px; padding: 0; border: 0; background: none; color: #666f66; font-size: 12px; cursor: pointer; }
+.shutdown-button { display:block; color:#9a6864; }
+.shutdown-button:hover { color:#ff8f86; }
+.shutdown-card { text-align:center; }
+.shutdown-icon { width:48px; height:48px; display:grid; place-items:center; margin:0 auto 20px; border-radius:50%; background:rgba(255,107,95,.1); color:var(--red); }
 
 main { min-width: 0; padding: 0 4.5vw 60px; }
 .topbar { min-height: 126px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
@@ -204,6 +208,9 @@ input, textarea { width:100%; border:1px solid #303730; border-radius:9px; outli
 input:focus, textarea:focus { border-color:#6e8e3a; }
 textarea { resize:vertical; font:12px/1.5 "DM Mono",monospace; }
 .settings-actions { grid-column:1/-1; display:flex; justify-content:flex-end; }
+.shutdown-panel { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:18px; border-color:rgba(255,107,95,.18); }
+.shutdown-panel h3 { margin:0 0 6px; font-size:15px; }
+.shutdown-panel p { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
 .toast { position:fixed; z-index:100; right:24px; bottom:24px; max-width:420px; padding:13px 18px; border:1px solid #394439; border-radius:11px; background:#192018; box-shadow:0 16px 40px rgba(0,0,0,.4); font-size:13px; }
 .toast.error { color:#ffc2bd; border-color:#6b332f; background:#291412; }
 .muted { color:var(--muted); }
@@ -226,4 +233,5 @@ textarea { resize:vertical; font:12px/1.5 "DM Mono",monospace; }
   .resource-summary{grid-template-columns:1fr 1fr}.resource-summary p{grid-column:1/-1;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);text-align:left}.resource-card{min-height:0}.advanced-content>div+div{padding:22px 0 0;border-left:0;border-top:1px solid var(--line)}
   .snapshot-row{grid-template-columns:1fr auto}.snapshot-row>small{display:none}.snapshot-actions{grid-row:2;grid-column:1/-1;justify-content:flex-start}
   .form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.terminal-output{height:55vh;min-height:340px}
+  .shutdown-panel{align-items:flex-start;flex-direction:column}
 }

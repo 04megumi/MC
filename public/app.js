@@ -350,6 +350,16 @@ $('#login-form').addEventListener('submit', async (event) => {
 $$('[data-view]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.view)));
 $$('[data-view-link]').forEach((button) => button.addEventListener('click', () => switchView(button.dataset.viewLink)));
 $('#logout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST', body: {} }); showLogin(); });
+$$('[data-shutdown-launcher]').forEach((button) => button.addEventListener('click', async () => {
+  if (!confirm('停止整个启动器？Minecraft 和当前网页都会关闭，之后需要运行 ./start.sh 才能再次启动。')) return;
+  try {
+    await api('/api/system/shutdown', { method: 'POST', body: {} });
+    if (state.polling) clearInterval(state.polling);
+    state.polling = null;
+    $('#app').classList.add('hidden');
+    $('#shutdown-screen').classList.remove('hidden');
+  } catch (error) { toast(error.message, true); }
+}));
 $('#start-server').addEventListener('click', () => action('/api/server/start', '服务器正在启动'));
 $('#stop-server').addEventListener('click', () => action('/api/server/stop', '服务器已安全停止'));
 $('#restart-server').addEventListener('click', () => action('/api/server/restart', '服务器正在重新启动'));

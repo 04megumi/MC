@@ -58,13 +58,14 @@ function routeMatch(pathname, expression) {
 }
 
 export class HttpServer {
-  constructor({ password, port, host, secureCookie, managers }) {
-    if (!password || password.length < 8) throw new Error('LAUNCHER_PASSWORD must contain at least 8 characters');
+  constructor({ password, port, host, secureCookie, managers, onShutdown }) {
+    if (!password || password.length < 4) throw new Error('LAUNCHER_PASSWORD must contain at least 4 characters');
     this.passwordHash = hash(password);
     this.port = port;
     this.host = host;
     this.secureCookie = secureCookie;
     this.managers = managers;
+    this.onShutdown = onShutdown;
     this.sessions = new Map();
     this.loginAttempts = new Map();
     this.server = http.createServer((request, response) => this.#handle(request, response));
@@ -133,6 +134,13 @@ export class HttpServer {
       if (token) this.sessions.delete(token);
       response.setHeader('Set-Cookie', 'mc_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
       return json(response, 200, { ok: true });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/system/shutdown') {
+      const activeTask = taskManager.list().find((task) => ['queued', 'running'].includes(task.status));
+      if (activeTask) throw new Error(`请等待当前任务完成：${activeTask.type}`);
+      json(response, 202, { ok: true, message: 'Launcher is shutting down' });
+      setTimeout(() => this.onShutdown?.(), 300);
+      return;
     }
     if (request.method === 'GET' && url.pathname === '/api/status') {
       return json(response, 200, {

@@ -4,13 +4,14 @@ services:
       context: .
     image: mc-portable-launcher:local
     container_name: mc-portable-launcher
-    restart: unless-stopped
+    # The web panel can intentionally stop itself. Run ./start.sh to start it again.
+    restart: "no"
     stop_grace_period: 2m
     environment:
       DATA_DIR: /data
       HOST: 0.0.0.0
       PORT: 8080
-      LAUNCHER_PASSWORD: ${LAUNCHER_PASSWORD:?Set LAUNCHER_PASSWORD in .env}
+      LAUNCHER_PASSWORD: root
       SECURE_COOKIE: ${SECURE_COOKIE:-false}
     ports:
       - "${WEB_PORT:-8080}:8080"
