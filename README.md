@@ -43,13 +43,31 @@ data/
 ## 环境要求
 
 - 64 位 Linux
-- Docker Engine
-- Docker Compose v2 插件
+- Ubuntu、Debian、OpenCloudOS 或 TencentOS（安装脚本可自动安装 Docker）
+- 其他 Linux 发行版需要预先安装 Docker Engine 与 Compose v2 插件
 - 建议至少 2GB 可用内存，以及能够容纳当前数据和一份额外快照的磁盘空间
 
-不需要在宿主机安装 Node.js 或 Java。
+不需要在宿主机安装 Node.js 或 Java。Ubuntu、Debian、OpenCloudOS 和 TencentOS 也不需要提前安装 Docker。
 
 ## 快速开始
+
+### Linux 一键安装
+
+支持 Ubuntu、Debian、OpenCloudOS 和 TencentOS：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/04megumi/MC/master/bootstrap.sh | sudo sh
+```
+
+脚本会自动安装 Git、Docker Engine、Buildx 和 Compose，下载项目到 `/opt/mc-portable-launcher`，启动 Docker 服务并构建网页管理器。
+
+如果项目已经下载，也可以直接运行：
+
+```bash
+sudo ./install.sh
+```
+
+### 手动下载项目
 
 ```bash
 git clone https://github.com/YOUR_NAME/mc-portable-launcher.git
@@ -103,7 +121,7 @@ docker compose up -d --build
 npm run validate:server -- /path/to/old-minecraft-server
 ```
 
-检查会读取 JAR 的 ZIP 目录和世界 region 文件头，提前发现复制中断或被截断的数据。即使未手动执行，网页导入时也会自动完成相同检查。检查失败时不要继续迁移，应从原服务器或可靠备份重新复制。
+检查会读取 JAR 的 ZIP 目录和世界 region 文件头，提前发现复制中断或被截断的数据。即使未手动执行，网页导入时也会自动完成相同检查。空的 POI/entity 辅助 region 会产生警告但不阻止迁移；JAR 或地形 region 检查失败时不要继续迁移，应从原服务器或可靠备份重新复制。
 
 脚本会在当前目录生成：
 

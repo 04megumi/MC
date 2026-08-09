@@ -11,6 +11,7 @@ console.log(`JAR files:       ${report.jarFiles}`);
 console.log(`Region files:    ${report.regionFiles}`);
 console.log(`Damaged JARs:    ${report.invalidJars.length}`);
 console.log(`Damaged regions: ${report.invalidRegions.length}`);
+console.log(`Empty auxiliary: ${report.emptyAuxiliaryRegions.length}`);
 
 if (!report.valid) {
   console.error(validationError(report));
@@ -20,3 +21,7 @@ if (!report.valid) {
   console.log('Integrity check passed.');
 }
 
+if (report.emptyAuxiliaryRegions.length) {
+  console.warn('Warning: empty POI/entity region files were found. They do not contain terrain and will not block migration.');
+  for (const file of report.emptyAuxiliaryRegions.slice(0, 10)) console.warn(`- ${file}`);
+}

@@ -55,7 +55,8 @@ export async function validateServerData(serverDirectory) {
     jarFiles: 0,
     regionFiles: 0,
     invalidJars: [],
-    invalidRegions: []
+    invalidRegions: [],
+    emptyAuxiliaryRegions: []
   };
 
   await walk(serverDirectory, async (file) => {
@@ -68,7 +69,12 @@ export async function validateServerData(serverDirectory) {
       if (!await jarHasCentralDirectory(file, info.size)) report.invalidJars.push(relative);
     } else {
       report.regionFiles += 1;
-      if (!await regionHeaderIsSane(file, info.size)) report.invalidRegions.push(relative);
+      const parent = path.basename(path.dirname(file));
+      if (info.size === 0 && ['entities', 'poi'].includes(parent)) {
+        report.emptyAuxiliaryRegions.push(relative);
+      } else if (!await regionHeaderIsSane(file, info.size)) {
+        report.invalidRegions.push(relative);
+      }
     }
   });
 
@@ -83,4 +89,3 @@ export function validationError(report) {
   const samples = [...report.invalidJars, ...report.invalidRegions].slice(0, 3).join(', ');
   return `Server data integrity check failed: ${details.join(' and ')}${samples ? ` (${samples})` : ''}`;
 }
-

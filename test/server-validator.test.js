@@ -16,3 +16,14 @@ test('validateServerData reports truncated region and JAR files', async () => {
   assert.deepEqual(report.invalidRegions, [path.join('world', 'region', 'r.0.0.mca')]);
 });
 
+test('validateServerData warns about empty auxiliary regions without blocking migration', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mc-validate-aux-'));
+  await mkdir(path.join(root, 'world', 'poi'), { recursive: true });
+  await mkdir(path.join(root, 'world', 'entities'), { recursive: true });
+  await writeFile(path.join(root, 'world', 'poi', 'r.0.0.mca'), Buffer.alloc(0));
+  await writeFile(path.join(root, 'world', 'entities', 'r.0.0.mca'), Buffer.alloc(0));
+  const report = await validateServerData(root);
+  assert.equal(report.valid, true);
+  assert.equal(report.invalidRegions.length, 0);
+  assert.equal(report.emptyAuxiliaryRegions.length, 2);
+});
