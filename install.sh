@@ -96,20 +96,36 @@ install_docker() {
 
 docker_complete() {
   command -v docker >/dev/null 2>&1 \
-    && docker info >/dev/null 2>&1 \
-    && docker compose version >/dev/null 2>&1
+    && docker_user info >/dev/null 2>&1 \
+    && docker_user compose version >/dev/null 2>&1
 }
 
 root_docker_complete() {
   command -v docker >/dev/null 2>&1 \
-    && as_root docker info >/dev/null 2>&1 \
-    && as_root docker compose version >/dev/null 2>&1
+    && docker_root info >/dev/null 2>&1 \
+    && docker_root compose version >/dev/null 2>&1
+}
+
+docker_user() {
+  if [ "$(uname -s)" = Linux ]; then
+    docker --host unix:///run/docker.sock "$@"
+  else
+    docker "$@"
+  fi
+}
+
+docker_root() {
+  if [ "$(uname -s)" = Linux ]; then
+    as_root docker --host unix:///run/docker.sock "$@"
+  else
+    as_root docker "$@"
+  fi
 }
 
 wait_for_docker_daemon() {
   attempts=0
   while [ "$attempts" -lt 30 ]; do
-    if as_root docker info >/dev/null 2>&1; then
+    if docker_root info >/dev/null 2>&1; then
       return 0
     fi
     attempts=$((attempts + 1))
@@ -123,6 +139,10 @@ show_docker_diagnostics() {
   as_root systemctl status docker --no-pager -l || true
   printf '\n'
   as_root journalctl -u docker -n 80 --no-pager || true
+  printf '\nDocker CLI connection test:\n'
+  docker_root info || true
+  printf '\nDocker socket:\n'
+  as_root ls -l /run/docker.sock /var/run/docker.sock 2>/dev/null || true
 }
 
 if [ "$(uname -s)" = Linux ] && command -v docker >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
@@ -142,9 +162,9 @@ if [ "$(uname -s)" = Linux ]; then
   fi
 fi
 
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+if command -v docker >/dev/null 2>&1 && docker_user info >/dev/null 2>&1; then
   use_root_docker=false
-elif command -v docker >/dev/null 2>&1 && as_root docker info >/dev/null 2>&1; then
+elif command -v docker >/dev/null 2>&1 && docker_root info >/dev/null 2>&1; then
   use_root_docker=true
 else
   fail "Docker CLI cannot connect to the running daemon."
@@ -152,9 +172,9 @@ fi
 
 run_docker() {
   if [ "$use_root_docker" = true ]; then
-    as_root docker "$@"
+    docker_root "$@"
   else
-    docker "$@"
+    docker_user "$@"
   fi
 }
 
