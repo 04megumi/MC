@@ -231,6 +231,15 @@ docker compose ps
 
 不要使用 `docker compose down -v`，也不要手动删除 `data/`，除非已经确认世界数据有其他备份。
 
+如果 Linux 首次启动提示 Docker daemon 未就绪，脚本会等待最多 60 秒并自动打印服务日志。也可以手动检查：
+
+```bash
+sudo systemctl restart docker
+sudo systemctl status docker --no-pager -l
+docker info
+docker compose version
+```
+
 ## 安全建议
 
 - 使用私有网络、Tailscale 或带 HTTPS 的反向代理访问管理页面。

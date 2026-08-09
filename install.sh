@@ -106,6 +106,25 @@ root_docker_complete() {
     && as_root docker compose version >/dev/null 2>&1
 }
 
+wait_for_docker_daemon() {
+  attempts=0
+  while [ "$attempts" -lt 30 ]; do
+    if as_root docker info >/dev/null 2>&1; then
+      return 0
+    fi
+    attempts=$((attempts + 1))
+    sleep 2
+  done
+  return 1
+}
+
+show_docker_diagnostics() {
+  log "Docker service diagnostics"
+  as_root systemctl status docker --no-pager -l || true
+  printf '\n'
+  as_root journalctl -u docker -n 80 --no-pager || true
+}
+
 if [ "$(uname -s)" = Linux ] && command -v docker >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
   as_root systemctl start docker >/dev/null 2>&1 || true
 fi
@@ -117,14 +136,18 @@ fi
 if [ "$(uname -s)" = Linux ]; then
   log "Starting Docker and enabling it at boot"
   as_root systemctl enable --now docker
+  if ! wait_for_docker_daemon; then
+    show_docker_diagnostics
+    fail "Docker was installed, but the daemon did not become ready within 60 seconds. See diagnostics above."
+  fi
 fi
 
-if docker_complete; then
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   use_root_docker=false
-elif root_docker_complete; then
+elif command -v docker >/dev/null 2>&1 && as_root docker info >/dev/null 2>&1; then
   use_root_docker=true
 else
-  fail "Docker or the Compose plugin is not working after installation."
+  fail "Docker CLI cannot connect to the running daemon."
 fi
 
 run_docker() {
@@ -134,6 +157,10 @@ run_docker() {
     docker "$@"
   fi
 }
+
+if ! run_docker compose version >/dev/null 2>&1; then
+  fail "Docker is running, but the Compose plugin is unavailable. Reinstall docker-compose-plugin and try again."
+fi
 
 if [ ! -f .env ]; then
   cp .env.example .env
