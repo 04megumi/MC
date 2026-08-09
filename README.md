@@ -48,11 +48,11 @@ data/
 ## 环境要求
 
 - 64 位 Linux
-- Ubuntu、Debian、OpenCloudOS 或 TencentOS（安装脚本可自动安装 Docker）
-- 其他 Linux 发行版需要预先安装 Docker Engine 与 Compose v2 插件
+- TencentOS Server 或 OpenCloudOS（安装脚本可自动安装 Docker）
+- 本地 macOS 测试需要 Docker Desktop
 - 建议至少 2GB 可用内存，以及能够容纳当前数据和一份额外快照的磁盘空间
 
-不需要在宿主机安装 Node.js 或 Java。Ubuntu、Debian、OpenCloudOS 和 TencentOS 也不需要提前安装 Docker。
+不需要在宿主机安装 Node.js 或 Java。TencentOS 和 OpenCloudOS 也不需要提前安装 Docker。
 
 ## 快速开始
 
@@ -71,7 +71,7 @@ cd MC
 ./start.sh
 ```
 
-Ubuntu、Debian、OpenCloudOS 和 TencentOS 会在需要时请求 `sudo`，自动安装并启动 Docker。macOS 会自动尝试打开 Docker Desktop 并等待它准备完成。随后访问：
+TencentOS 和 OpenCloudOS 会在需要时请求 `sudo`，自动安装并启动 Docker。macOS 会自动尝试打开 Docker Desktop 并等待它准备完成。随后访问：
 
 ```text
 http://服务器IP:8080
@@ -96,6 +96,28 @@ curl -fsSL https://raw.githubusercontent.com/04megumi/MC/master/bootstrap.sh | s
 ```
 
 `install.sh` 是 `start.sh` 内部使用的兼容入口，平时无需直接操作 Docker 或编辑配置文件。
+
+### 新服务器镜像加速
+
+`./start.sh` 会先探测 DaoCloud 国内镜像代理。可用时自动通过代理拉取精简基础镜像；在 x86_64 的腾讯系服务器上，容器内的软件包会改用腾讯云镜像。代理不可用时自动回退到官方源。项目不再依赖体积较大且在中国大陆经常下载缓慢的 MCR OpenJDK 基础镜像。
+
+如需使用自己的 TCR、ACR 或私有 Harbor，可在同一条启动命令前指定镜像：
+
+```bash
+MC_BASE_IMAGE=你的仓库/ubuntu:24.04 ./start.sh
+```
+
+也可以明确强制使用官方源：
+
+```bash
+MC_BASE_IMAGE=ubuntu:24.04 ./start.sh
+```
+
+如需在使用代理基础镜像的同时禁用腾讯 Ubuntu 软件源：
+
+```bash
+MC_APT_MIRROR=official ./start.sh
+```
 
 ## 导入已有服务器
 

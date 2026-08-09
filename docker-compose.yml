@@ -2,6 +2,9 @@ services:
   mc-launcher:
     build:
       context: .
+      args:
+        BASE_IMAGE: ${MC_BASE_IMAGE:-ubuntu:24.04}
+        APT_MIRROR: ${MC_APT_MIRROR:-}
     image: mc-portable-launcher:local
     container_name: mc-portable-launcher
     # The web panel can intentionally stop itself. Run ./start.sh to start it again.

@@ -1,22 +1,29 @@
-FROM mcr.microsoft.com/openjdk/jdk:21-ubuntu
+ARG BASE_IMAGE=ubuntu:24.04
+FROM ${BASE_IMAGE}
 
-ARG TARGETARCH
-ARG NODE_VERSION=22.17.0
+ARG APT_MIRROR=
 
 RUN set -eux; \
+    if [ "$APT_MIRROR" = "tencent" ]; then \
+      sed -i \
+        -e 's|http://archive.ubuntu.com/ubuntu|http://mirrors.cloud.tencent.com/ubuntu|g' \
+        -e 's|http://security.ubuntu.com/ubuntu|http://mirrors.cloud.tencent.com/ubuntu|g' \
+        -e 's|http://ports.ubuntu.com/ubuntu-ports|http://mirrors.cloud.tencent.com/ubuntu-ports|g' \
+        /etc/apt/sources.list.d/ubuntu.sources; \
+      apt-get update; \
+      apt-get install -y --no-install-recommends ca-certificates; \
+      sed -i 's|http://mirrors.cloud.tencent.com|https://mirrors.cloud.tencent.com|g' \
+        /etc/apt/sources.list.d/ubuntu.sources; \
+    fi; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl tar unzip xz-utils; \
-    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-      amd64|x86_64) node_arch=x64 ;; \
-      arm64|aarch64) node_arch=arm64 ;; \
-      *) echo "Unsupported architecture: ${TARGETARCH:-unknown}" >&2; exit 1 ;; \
-    esac; \
-    node_archive="node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"; \
-    curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/${node_archive}"; \
-    curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt"; \
-    grep " ${node_archive}$" SHASUMS256.txt | sha256sum -c -; \
-    tar -xJf "${node_archive}" -C /usr/local --strip-components=1; \
-    rm -f "${node_archive}" SHASUMS256.txt; \
+    apt-get install -y --no-install-recommends \
+      ca-certificates \
+      openjdk-21-jre-headless \
+      nodejs \
+      tar \
+      unzip; \
+    java -version; \
+    node --version; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*
 

@@ -32,20 +32,7 @@ load_os_release() {
   os_like=$(printf '%s' "${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]')
 }
 
-install_debian_docker() {
-  log "Installing Docker Engine for ${PRETTY_NAME:-Debian/Ubuntu}"
-  as_root apt-get update
-  as_root apt-get install -y ca-certificates curl
-
-  docker_installer=$(mktemp /tmp/mc-docker-install.XXXXXX)
-  trap 'rm -f "$docker_installer"' 0 HUP INT TERM
-  curl -fsSL https://get.docker.com -o "$docker_installer"
-  as_root sh "$docker_installer"
-  rm -f "$docker_installer"
-  trap - 0 HUP INT TERM
-}
-
-install_rpm_docker() {
+install_tencent_docker() {
   log "Installing Docker Engine for ${PRETTY_NAME:-OpenCloudOS/TencentOS}"
 
   if command -v dnf >/dev/null 2>&1; then
@@ -73,22 +60,18 @@ install_rpm_docker() {
 }
 
 install_docker() {
-  [ "$(uname -s)" = Linux ] || fail "Automatic Docker installation supports Linux only. Install Docker Desktop on macOS."
+  [ "$(uname -s)" = Linux ] || fail "Install and start Docker Desktop on macOS first."
   command -v systemctl >/dev/null 2>&1 || fail "systemd is required to manage Docker on this server."
   load_os_release
 
   case "$os_id" in
-    ubuntu|debian)
-      install_debian_docker
-      ;;
     opencloudos|tencentos|tencentosserver|tlinux)
-      install_rpm_docker
+      install_tencent_docker
       ;;
     *)
       case " $os_like " in
-        *" debian "*) install_debian_docker ;;
-        *" rhel "*|*" centos "*|*" fedora "*) install_rpm_docker ;;
-        *) fail "Unsupported distribution: $os_id. Supported: Ubuntu, Debian, OpenCloudOS, TencentOS." ;;
+        *" tencent "*|*" opencloudos "*) install_tencent_docker ;;
+        *) fail "Unsupported Linux distribution: $os_id. This launcher targets TencentOS and OpenCloudOS." ;;
       esac
       ;;
   esac
@@ -155,6 +138,7 @@ fi
 
 if [ "$(uname -s)" = Linux ]; then
   log "Starting Docker and enabling it at boot"
+  as_root systemctl daemon-reload
   as_root systemctl enable --now docker
   if ! wait_for_docker_daemon; then
     show_docker_diagnostics
@@ -181,6 +165,33 @@ run_docker() {
 if ! run_docker compose version >/dev/null 2>&1; then
   fail "Docker is running, but the Compose plugin is unavailable. Reinstall docker-compose-plugin and try again."
 fi
+
+select_build_mirrors() {
+  official_image=ubuntu:24.04
+  mirror_image=m.daocloud.io/docker.io/library/ubuntu:24.04
+
+  if [ -n "${MC_BASE_IMAGE:-}" ]; then
+    log "Using configured base image: $MC_BASE_IMAGE"
+    return
+  fi
+
+  log "Checking the domestic container mirror"
+  if run_docker manifest inspect "$mirror_image" >/dev/null 2>&1; then
+    MC_BASE_IMAGE=$mirror_image
+    case "$(uname -m)" in
+      x86_64|amd64) MC_APT_MIRROR=${MC_APT_MIRROR:-tencent} ;;
+      *) MC_APT_MIRROR=${MC_APT_MIRROR:-official} ;;
+    esac
+    export MC_BASE_IMAGE MC_APT_MIRROR
+    log "Using accelerated build sources: DaoCloud image mirror + $MC_APT_MIRROR package source"
+  else
+    MC_BASE_IMAGE=$official_image
+    export MC_BASE_IMAGE
+    log "Domestic mirror is unavailable; using the official Ubuntu image"
+  fi
+}
+
+select_build_mirrors
 
 if [ ! -f .env ]; then
   cp .env.example .env
