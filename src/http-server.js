@@ -127,7 +127,7 @@ export class HttpServer {
   }
 
   async #api(request, response, url) {
-    const { serverManager, snapshotManager, uploadManager, importManager, resourceManager, taskManager, configStore } = this.managers;
+    const { serverManager, snapshotManager, uploadManager, importManager, resourceManager, modLabManager, taskManager, configStore } = this.managers;
 
     if (request.method === 'POST' && url.pathname === '/api/logout') {
       const token = cookies(request).mc_session;
@@ -146,6 +146,7 @@ export class HttpServer {
       return json(response, 200, {
         server: serverManager.status(),
         resources: await resourceManager.status(),
+        modLab: modLabManager ? await modLabManager.status() : null,
         snapshots: await snapshotManager.list(),
         tasks: taskManager.list().slice(0, 10)
       });
@@ -230,6 +231,20 @@ export class HttpServer {
     if (request.method === 'PUT' && url.pathname === '/api/resources/mods/enabled') {
       const body = await readJson(request);
       return json(response, 202, { task: resourceManager.updateMods(body.names, body.startAfter !== false) });
+    }
+    if (request.method === 'GET' && url.pathname === '/api/mod-lab') {
+      return json(response, 200, await modLabManager.status());
+    }
+    if (request.method === 'POST' && url.pathname === '/api/mod-lab/install') {
+      const body = await readJson(request);
+      return json(response, 202, { task: modLabManager.install(body.startAfter !== false) });
+    }
+    if (request.method === 'PUT' && url.pathname === '/api/mod-lab/enabled') {
+      const body = await readJson(request);
+      return json(response, 202, { task: modLabManager.setEnabled(Boolean(body.enabled), body.startAfter !== false) });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/mod-lab/test') {
+      return json(response, 202, { task: modLabManager.testStartup() });
     }
     const resourceExport = routeMatch(url.pathname, /^\/api\/resources\/(worlds|mods|server)\/export$/);
     if (request.method === 'GET' && resourceExport) {

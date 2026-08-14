@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mc_launcher_afk_miner",
+  "version": "${version}",
+  "name": "MC Launcher AFK Miner",
+  "description": "Server-side, opt-in two-block-high straight tunnel mining until the held pickaxe breaks.",
+  "authors": ["MC Portable Launcher"],
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["cn.mcportable.afkminer.AfkMinerMod"]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_minimum_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

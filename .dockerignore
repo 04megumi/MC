@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+data
+node_modules
+coverage
+mods/*/.gradle
+mods/*/build
+*.mcpack
+*.log

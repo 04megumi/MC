@@ -12,6 +12,8 @@
 - 扫描并展示全部世界，随时切换 `level-name` 启动世界
 - 命名导入新世界，并批量选择要导出的世界
 - 展示全部模组，选择启用状态和需要导出的模组
+- 内置模组实验室，一键挂载、停用和启动验证自研模组
+- 自研 Minecraft 1.21.11 Fabric 两格高直线挂机挖矿模组
 - 完整服务器导出时选择需要包含的世界
 - 导入后自动识别 Fabric、Paper、Purpur 或普通服务端 JAR
 - 定时和手动创建完整服务器快照
@@ -178,6 +180,35 @@ minecraft-server-YYYYMMDD-HHMMSS.mcpack
 
 不要在旧 Minecraft 进程仍在写入世界时直接打包。如果无法停止，应先在控制台执行 `save-all flush`。
 
+## 模组实验室与挂机挖矿
+
+启动器镜像会在构建阶段使用 JDK 21 编译 `mods/afk-miner/`，并把模组 JAR 与对应 Fabric API 一起放入只读内置模组仓库。运行时仍使用精简 JRE，不在网页请求中执行任意构建脚本。
+
+使用条件：
+
+- Minecraft Java 1.21.11
+- Fabric 服务端，根目录存在 `fabric-server-launch.jar`
+- 管理页面的“模组实验室”检测通过
+
+在“模组实验室”中点击“挂载到服务器”后，启动器会：
+
+1. 安全停止 Minecraft。
+2. 创建安装前快照。
+3. 事务性安装挂机挖矿和 Fabric API，失败时回滚。
+4. 重新启动服务器。
+
+“重启并验证”会重启 Minecraft，并在 60 秒内检查 Fabric 是否输出模组就绪标记。进入游戏后使用：
+
+```text
+/afkminer start
+/afkminer status
+/afkminer stop
+```
+
+`start` 会锁定玩家当前朝向，依次挖掉前方脚部和头部方块，形成两格高直线矿道，并在清空一列后把玩家向前推进。它使用原版方块硬度、工具效率、掉落和耐久；主手镐完全损坏或被移走时停止。为降低挂机事故风险，遇到液体、前方临空、无法破坏的方块或玩家偏离锁定路线时也会停止。
+
+当前实验版不会转弯、寻路、放置火把、处理背包或创建离线假玩家。领地保护类模组可能需要单独兼容，首次使用前应保留快照并在安全矿区测试。
+
 ## 快照机制
 
 默认设置：
@@ -308,6 +339,7 @@ npm test
 src/
 ├── index.js              # 依赖装配与进程生命周期
 ├── resource-manager.js   # 世界与模组的局部导入导出
+├── mod-lab-manager.js    # 内置模组的事务挂载、启停与启动验证
 ├── http-server.js        # HTTP API、认证和静态页面
 ├── server-manager.js     # Java 子进程和控制台
 ├── snapshot-manager.js   # 定时快照、保留和恢复
@@ -317,6 +349,8 @@ src/
 ├── config.js             # 持久配置和验证
 └── task-manager.js       # 后台任务状态
 ```
+
+自研模组源码位于 `mods/afk-miner/`，Docker 使用 Gradle 9.5.0 和 JDK 21 构建，目标版本由该目录下的 `gradle.properties` 固定。
 
 各模块通过构造函数注入依赖，方便增加：
 

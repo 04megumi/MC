@@ -11,7 +11,7 @@ export class ImportManager {
   }
 
   importUpload(uploadId, startAfter = true) {
-    if (['import', 'restore', 'snapshot', 'world-import', 'world-switch', 'mods-import', 'mods-update'].some((type) => this.taskManager.hasRunning(type))) {
+    if (['import', 'restore', 'snapshot', 'world-import', 'world-switch', 'mods-import', 'mods-update', 'mod-lab-install', 'mod-lab-toggle', 'mod-lab-test'].some((type) => this.taskManager.hasRunning(type))) {
       throw new Error('Another data or snapshot task is already running');
     }
     return this.taskManager.create('import', async (progress) => {

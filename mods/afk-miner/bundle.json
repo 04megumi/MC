@@ -1,0 +1,28 @@
+{
+  "id": "afk-miner",
+  "name": "挂机挖矿",
+  "version": "${mod_version}",
+  "minecraft": "${minecraft_version}",
+  "loader": "Fabric",
+  "loaderMinimum": "${loader_minimum_version}",
+  "description": "锁定玩家朝向，自动挖掘两格高的直线矿道并向前推进，直到主手镐损坏。",
+  "startupMarker": "[AFK Miner] Ready for Minecraft ${minecraft_version}",
+  "commands": [
+    "/afkminer start",
+    "/afkminer stop",
+    "/afkminer status"
+  ],
+  "files": [
+    {
+      "source": "mc-launcher-afk-miner-${mod_version}.jar",
+      "target": "mc-launcher-afk-miner-${mod_version}.jar",
+      "role": "primary"
+    },
+    {
+      "source": "fabric-api-${fabric_api_version}.jar",
+      "target": "fabric-api-${fabric_api_version}.jar",
+      "role": "dependency",
+      "satisfyPrefix": "fabric-api-"
+    }
+  ]
+}

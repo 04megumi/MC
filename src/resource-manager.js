@@ -24,7 +24,10 @@ const BUSY_TASKS = [
   'world-import',
   'world-switch',
   'mods-import',
-  'mods-update'
+  'mods-update',
+  'mod-lab-install',
+  'mod-lab-toggle',
+  'mod-lab-test'
 ];
 
 async function exists(location) {

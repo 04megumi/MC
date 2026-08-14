@@ -6,4 +6,5 @@ data/
 server/
 *.mcpack
 *.log
-
+mods/*/.gradle/
+mods/*/build/

@@ -5,6 +5,7 @@ const state = {
   snapshots: [],
   tasks: [],
   resources: null,
+  modLab: null,
   resourceSignature: '',
   logId: 0,
   selectedFile: null,
@@ -78,7 +79,10 @@ const taskNames = {
   'world-import': '导入世界',
   'world-switch': '切换世界',
   'mods-import': '安装模组',
-  'mods-update': '更新模组'
+  'mods-update': '更新模组',
+  'mod-lab-install': '挂载挂机挖矿',
+  'mod-lab-toggle': '切换实验模组',
+  'mod-lab-test': '验证实验模组'
 };
 
 function renderStatus() {
@@ -154,6 +158,48 @@ function renderResources() {
     : '<span class="muted">没有可导出的世界</span>';
 }
 
+function setLabCheck(id, stateName) {
+  const element = $(id);
+  element.className = stateName;
+  element.textContent = stateName === 'pass' ? '✓' : stateName === 'fail' ? '×' : '·';
+}
+
+function renderModLab() {
+  const lab = state.modLab;
+  if (!lab) return;
+  const manifest = lab.manifest;
+  if (manifest) {
+    $('#lab-name').textContent = `${manifest.name} v${manifest.version}`;
+    $('#lab-description').textContent = manifest.description;
+  }
+
+  setLabCheck('#lab-build-check', lab.available ? 'pass' : 'fail');
+  $('#lab-build-detail').textContent = lab.available ? 'JAR 与 Fabric API 已通过镜像构建' : (lab.error || '构建产物缺失');
+
+  const loaderReady = Boolean(lab.fabric?.loaderReady);
+  setLabCheck('#lab-loader-check', loaderReady ? 'pass' : 'fail');
+  $('#lab-loader-detail').textContent = loaderReady ? lab.fabric.launcher : '未发现 fabric-server-launch.jar';
+
+  const version = lab.fabric?.detectedVersion;
+  const versionCompatible = lab.fabric?.versionCompatible;
+  setLabCheck('#lab-version-check', versionCompatible === false ? 'fail' : version ? 'pass' : 'unknown');
+  $('#lab-version-detail').textContent = version
+    ? `检测到 ${version} · 目标 ${manifest?.minecraft || '1.21.11'}`
+    : `尚无启动日志可供识别 · 目标 ${manifest?.minecraft || '1.21.11'}`;
+
+  setLabCheck('#lab-install-check', lab.installed ? (lab.enabled ? 'pass' : 'unknown') : 'fail');
+  $('#lab-install-detail').textContent = lab.installed ? (lab.enabled ? '已安装并启用' : '已安装但停用') : '尚未挂载到 mods/';
+
+  const readiness = $('#lab-ready');
+  readiness.className = `readiness ${lab.ready ? 'ready' : 'unknown'}`;
+  readiness.textContent = lab.ready ? '可以验证' : '尚未就绪';
+  $('#lab-install').disabled = !lab.available || !loaderReady;
+  $('#lab-install').textContent = lab.installed ? '重新挂载' : '挂载到服务器';
+  $('#lab-toggle').disabled = !lab.installed;
+  $('#lab-toggle').textContent = lab.enabled ? '停用模组' : '启用模组';
+  $('#lab-test').disabled = !lab.ready;
+}
+
 function renderTasks() {
   const list = $('#task-list');
   if (!state.tasks.length) {
@@ -207,10 +253,12 @@ async function refreshAll() {
     const payload = await api('/api/status');
     state.status = payload.server;
     state.resources = payload.resources;
+    state.modLab = payload.modLab;
     state.snapshots = payload.snapshots;
     state.tasks = payload.tasks;
     renderStatus();
     renderResources();
+    renderModLab();
     renderTasks();
     renderSnapshots();
     await refreshLogs();
@@ -247,7 +295,7 @@ async function action(path, success) {
 function switchView(name) {
   $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${name}`));
   $$('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
-  const titles = { overview: '服务器总览', data: '数据管理', snapshots: '世界快照', console: '实时控制台', settings: '运行设置' };
+  const titles = { overview: '运行总览', data: '世界与模组', lab: '模组实验室', snapshots: '快照时间线', console: '实时控制台', settings: '运行设置' };
   $('#page-title').textContent = titles[name];
   if (name === 'settings') loadConfig();
 }
@@ -408,6 +456,35 @@ async function importMods() {
   }
 }
 
+async function installLabMod() {
+  if (!state.modLab?.fabric?.loaderReady) return toast(`请先导入 Minecraft ${state.modLab?.manifest?.minecraft || '1.21.11'} Fabric 服务端`, true);
+  if (!confirm('挂载挂机挖矿模组？系统会安全停止服务器、创建快照、安装模组与 Fabric API，然后重新启动。')) return;
+  try {
+    await api('/api/mod-lab/install', { method: 'POST', body: { startAfter: true } });
+    toast('挂载任务已经开始');
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
+async function toggleLabMod() {
+  const enabled = !state.modLab?.enabled;
+  if (!confirm(`${enabled ? '启用' : '停用'}挂机挖矿模组并重启服务器？`)) return;
+  try {
+    await api('/api/mod-lab/enabled', { method: 'PUT', body: { enabled, startAfter: true } });
+    toast(`${enabled ? '启用' : '停用'}任务已经开始`);
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
+async function testLabMod() {
+  if (!confirm('启动验证会重启 Minecraft，并在控制台中等待模组就绪标记。继续吗？')) return;
+  try {
+    await api('/api/mod-lab/test', { method: 'POST', body: {} });
+    toast('正在重启并验证挂机挖矿模组');
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+}
+
 async function loadConfig() {
   try {
     state.config = await api('/api/config');
@@ -452,6 +529,9 @@ $('#restart-server').addEventListener('click', () => action('/api/server/restart
 $('#quick-toggle').addEventListener('click', () => action(state.status?.state === 'running' ? '/api/server/stop' : '/api/server/start', '操作已执行'));
 $('#quick-snapshot').addEventListener('click', () => createSnapshot('manual'));
 $('#new-snapshot').addEventListener('click', () => createSnapshot('manual'));
+$('#lab-install').addEventListener('click', installLabMod);
+$('#lab-toggle').addEventListener('click', toggleLabMod);
+$('#lab-test').addEventListener('click', testLabMod);
 
 $('#archive-file').addEventListener('change', (event) => {
   state.selectedFile = event.target.files[0] || null;

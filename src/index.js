@@ -4,6 +4,7 @@ import { ArchiveManager } from './archive-manager.js';
 import { ConfigStore } from './config.js';
 import { HttpServer } from './http-server.js';
 import { ImportManager } from './import-manager.js';
+import { ModLabManager } from './mod-lab-manager.js';
 import { ResourceManager } from './resource-manager.js';
 import { ServerManager } from './server-manager.js';
 import { SnapshotManager } from './snapshot-manager.js';
@@ -16,6 +17,7 @@ const serverDirectory = path.join(dataDirectory, 'server');
 const stateDirectory = path.join(dataDirectory, 'state');
 const snapshotDirectory = path.join(dataDirectory, 'snapshots');
 const uploadDirectory = path.join(dataDirectory, 'uploads');
+const bundleDirectory = path.resolve(process.env.BUNDLED_MOD_DIR || '/app/bundled-mods');
 
 await Promise.all([
   ensureDirectory(dataDirectory),
@@ -57,13 +59,21 @@ const resourceManager = new ResourceManager({
   taskManager
 });
 await resourceManager.initialize();
+const modLabManager = new ModLabManager({
+  bundleDirectory,
+  serverDirectory,
+  stateDirectory,
+  serverManager,
+  snapshotManager,
+  taskManager
+});
 
 const httpServer = new HttpServer({
   password: process.env.LAUNCHER_PASSWORD,
   port: Number(process.env.PORT) || 8080,
   host: process.env.HOST || '0.0.0.0',
   secureCookie: process.env.SECURE_COOKIE === 'true',
-  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager, resourceManager },
+  managers: { configStore, taskManager, serverManager, snapshotManager, uploadManager, importManager, resourceManager, modLabManager },
   onShutdown: () => shutdown('web panel')
 });
 await httpServer.listen();

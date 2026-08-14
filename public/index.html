@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>方块舱 · MC Server</title>
-    <link rel="stylesheet" href="/styles.css?v=0.4.0">
+    <link rel="stylesheet" href="/styles.css?v=0.5.0">
   </head>
   <body>
     <div class="noise"></div>
@@ -32,11 +32,12 @@
           <div><strong>方块舱</strong><small>PORTABLE SERVER</small></div>
         </div>
         <nav>
-          <button class="nav-item active" data-view="overview"><span>◫</span>总览</button>
-          <button class="nav-item" data-view="data"><span>⇅</span>数据管理</button>
-          <button class="nav-item" data-view="snapshots"><span>◷</span>世界快照</button>
-          <button class="nav-item" data-view="console"><span>›_</span>控制台</button>
-          <button class="nav-item" data-view="settings"><span>⚙</span>运行设置</button>
+          <button class="nav-item active" data-view="overview"><span>01</span>运行总览</button>
+          <button class="nav-item" data-view="data"><span>02</span>世界与模组</button>
+          <button class="nav-item" data-view="lab"><span>03</span>模组实验室</button>
+          <button class="nav-item" data-view="snapshots"><span>04</span>快照时间线</button>
+          <button class="nav-item" data-view="console"><span>05</span>实时控制台</button>
+          <button class="nav-item" data-view="settings"><span>06</span>运行设置</button>
         </nav>
         <div class="sidebar-foot">
           <div class="server-dot"><i id="sidebar-dot"></i><span id="sidebar-state">正在连接</span></div>
@@ -48,7 +49,7 @@
       <main>
         <header class="topbar">
           <div>
-            <p class="eyebrow">FRIENDS ONLY · JAVA EDITION</p>
+            <p class="eyebrow">CONTROL DECK · JAVA EDITION</p>
             <h2 id="page-title">服务器总览</h2>
           </div>
           <div class="top-actions">
@@ -61,12 +62,13 @@
           <div class="hero-card">
             <div class="hero-copy">
               <div id="status-pill" class="status-pill stopped"><i></i><span>已停止</span></div>
-              <h1>你的世界，<br><em>随时启程。</em></h1>
-              <p>数据与启动器完全分离。快照可直接下载，也能在任何新服务器上重新导入。</p>
+              <h1>一个面板，<br><em>掌控整座世界。</em></h1>
+              <p>启动、备份、迁移和模组实验都在同一条安全工作流里完成。每次数据变更前，方块舱都会先保护现场。</p>
               <div class="button-row">
                 <button id="start-server" class="button primary">启动服务器</button>
                 <button id="stop-server" class="button ghost">安全停止</button>
                 <button id="restart-server" class="button ghost">重新启动</button>
+                <button class="button lab-link" data-view-link="lab">进入模组实验室 →</button>
               </div>
             </div>
             <div class="world-cube" aria-hidden="true">
@@ -85,6 +87,53 @@
             <div class="panel-head"><div><p class="eyebrow">ACTIVITY</p><h3>任务动态</h3></div></div>
             <div id="task-list" class="task-list empty-state">暂无任务</div>
           </div>
+        </section>
+
+        <section id="view-lab" class="view">
+          <div class="section-intro lab-intro">
+            <div><p class="eyebrow">BUILT-IN MOD WORKBENCH</p><h1>模组实验室</h1></div>
+            <p>把源码、构建产物、依赖、安装与启动验证收进同一条流水线。当前实验对象为 Minecraft 1.21.11 Fabric 挂机挖矿。</p>
+          </div>
+
+          <div class="lab-layout">
+            <article class="panel lab-feature">
+              <div class="lab-orbit" aria-hidden="true"><i></i><i></i><i></i><b>⛏</b></div>
+              <div class="lab-copy">
+                <div class="lab-badges"><span>SERVER MOD</span><span>FABRIC</span><span>1.21.11</span></div>
+                <p class="eyebrow">EXPERIMENT 001</p>
+                <h2 id="lab-name">挂机挖矿</h2>
+                <p id="lab-description">锁定玩家朝向，自动挖掘两格高的直线矿道并向前推进，直到主手镐损坏。</p>
+                <div class="lab-actions">
+                  <button id="lab-install" class="button primary">挂载到服务器</button>
+                  <button id="lab-toggle" class="button ghost" disabled>停用模组</button>
+                  <button id="lab-test" class="button lab-test" disabled>重启并验证</button>
+                </div>
+              </div>
+            </article>
+
+            <aside class="lab-side">
+              <article class="panel readiness-card">
+                <div class="panel-head"><div><p class="eyebrow">READINESS</p><h3>部署检查</h3></div><span id="lab-ready" class="readiness unknown">检查中</span></div>
+                <div class="check-stack">
+                  <div><i id="lab-build-check"></i><span><strong>内置构建产物</strong><small id="lab-build-detail">正在读取镜像</small></span></div>
+                  <div><i id="lab-loader-check"></i><span><strong>Fabric 服务端</strong><small id="lab-loader-detail">正在检测启动器</small></span></div>
+                  <div><i id="lab-version-check"></i><span><strong>游戏版本</strong><small id="lab-version-detail">目标 1.21.11</small></span></div>
+                  <div><i id="lab-install-check"></i><span><strong>挂载状态</strong><small id="lab-install-detail">尚未安装</small></span></div>
+                </div>
+              </article>
+
+              <article class="panel command-card">
+                <p class="eyebrow">IN-GAME COMMANDS</p>
+                <h3>进入游戏后</h3>
+                <code>/afkminer start</code>
+                <code>/afkminer status</code>
+                <code>/afkminer stop</code>
+                <p>启动时锁定朝向。玩家必须保持在线和手持镐；遇到空洞、液体或不可破坏方块会安全停止。</p>
+              </article>
+            </aside>
+          </div>
+
+          <div class="notice warning-notice"><span>!</span><p><strong>实验边界</strong>当前版本只沿启动时的朝向开掘两格高直线矿道，不会转弯或创建假玩家。领地保护类模组可能需要额外兼容，请仅在朋友私服和已备份世界中使用。</p></div>
         </section>
 
         <section id="view-data" class="view">
@@ -246,6 +295,6 @@
     </section>
 
     <div id="toast" class="toast hidden"></div>
-    <script type="module" src="/app.js?v=0.4.0"></script>
+    <script type="module" src="/app.js?v=0.5.0"></script>
   </body>
 </html>
