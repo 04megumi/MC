@@ -6,6 +6,16 @@ geyser_directory="$run_directory/plugins/Geyser"
 floodgate_key=/data/server/config/floodgate/key.pem
 child_pid=
 
+ensure_floodgate_auth() {
+  geyser_config="$geyser_directory/config.yml"
+  if [ -f "$geyser_config" ] && grep -q '^[[:space:]]*auth-type:[[:space:]]*online[[:space:]]*$' "$geyser_config"; then
+    sed -i 's/^\([[:space:]]*auth-type:[[:space:]]*\)online[[:space:]]*$/\1floodgate/' "$geyser_config"
+    echo "Configured Geyser to authenticate Bedrock players through Floodgate."
+    return 0
+  fi
+  return 1
+}
+
 stop_child() {
   if [ -n "$child_pid" ] && kill -0 "$child_pid" 2>/dev/null; then
     kill -TERM "$child_pid" 2>/dev/null || true
@@ -30,12 +40,19 @@ while :; do
 
   key_signature=$(sha256sum "$floodgate_key" | awk '{print $1}')
   ln -sf "$floodgate_key" "$geyser_directory/key.pem"
+  ensure_floodgate_auth || true
   echo "Starting ViaProxy + Geyser for Bedrock UDP port 19132."
   java -jar /app/ViaProxy.jar config viaproxy.yml &
   child_pid=$!
 
   while kill -0 "$child_pid" 2>/dev/null; do
     sleep 5
+    # Geyser creates its default config during the first boot. Correct that
+    # default and restart once so fresh installations also use Floodgate.
+    if ensure_floodgate_auth; then
+      kill -TERM "$child_pid" 2>/dev/null || true
+      break
+    fi
     if [ ! -s "$floodgate_key" ]; then
       echo "Floodgate key disappeared; restarting the adapter after server data settles."
       kill -TERM "$child_pid" 2>/dev/null || true
