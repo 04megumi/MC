@@ -29,10 +29,11 @@ export async function detectLauncherJar(serverDirectory, configured = '') {
 }
 
 export class ServerManager extends EventEmitter {
-  constructor(serverDirectory, configStore) {
+  constructor(serverDirectory, configStore, options = {}) {
     super();
     this.serverDirectory = serverDirectory;
     this.configStore = configStore;
+    this.prepareServer = options.prepareServer || null;
     this.child = null;
     this.state = 'stopped';
     this.startedAt = null;
@@ -44,6 +45,7 @@ export class ServerManager extends EventEmitter {
 
   async start() {
     if (this.child) throw new Error('Minecraft is already running');
+    if (this.prepareServer) await this.prepareServer();
     const config = this.configStore.get().server;
     const jar = await detectLauncherJar(this.serverDirectory, config.launcherJar);
     const args = [

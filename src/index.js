@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { ArchiveManager } from './archive-manager.js';
+import { BedrockCompatibilityManager } from './bedrock-compatibility.js';
 import { ConfigStore } from './config.js';
 import { HttpServer } from './http-server.js';
 import { ImportManager } from './import-manager.js';
@@ -18,6 +19,9 @@ const stateDirectory = path.join(dataDirectory, 'state');
 const snapshotDirectory = path.join(dataDirectory, 'snapshots');
 const uploadDirectory = path.join(dataDirectory, 'uploads');
 const bundleDirectory = path.resolve(process.env.BUNDLED_MOD_DIR || '/app/bundled-mods');
+const floodgateBundle = path.resolve(
+  process.env.FLOODGATE_BUNDLE || path.join(bundleDirectory, 'bedrock', 'Floodgate-Fabric-2.2.6-b60.jar')
+);
 
 await Promise.all([
   ensureDirectory(dataDirectory),
@@ -31,7 +35,13 @@ const configStore = new ConfigStore(stateDirectory);
 await configStore.load();
 
 const taskManager = new TaskManager();
-const serverManager = new ServerManager(serverDirectory, configStore);
+const bedrockCompatibilityManager = new BedrockCompatibilityManager({
+  serverDirectory,
+  bundleFile: floodgateBundle
+});
+const serverManager = new ServerManager(serverDirectory, configStore, {
+  prepareServer: () => bedrockCompatibilityManager.prepareServer()
+});
 const archiveManager = new ArchiveManager({ dataDirectory, serverDirectory, stateDirectory });
 await archiveManager.initialize();
 const uploadManager = new UploadManager(uploadDirectory, {

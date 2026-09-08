@@ -14,6 +14,7 @@
 - 展示全部模组，选择启用状态和需要导出的模组
 - 内置模组实验室，一键挂载、停用和启动验证自研模组
 - 自研 Minecraft 1.21.11 Fabric 两格高直线挂机挖矿模组
+- 通过 Geyser + ViaProxy + Floodgate 支持 iOS/Android/Windows 基岩版账号联机
 - 完整服务器导出时选择需要包含的世界
 - 导入后自动识别 Fabric、Paper、Purpur 或普通服务端 JAR
 - 定时和手动创建完整服务器快照
@@ -31,6 +32,7 @@
 ```text
 data/
 ├── server/       # 当前 Minecraft 完整服务端目录
+├── bedrock/      # ViaProxy/Geyser 配置；包含本机生成的桥接状态
 ├── snapshots/    # 可下载的滚动 .mcpack 快照
 ├── uploads/      # 分片上传临时文件
 └── state/        # 启动器配置和导入暂存目录
@@ -90,8 +92,13 @@ LAUNCHER_PASSWORD=请设置至少8位的独立密码
 Minecraft 客户端默认连接：
 
 ```text
-服务器IP:25565
+Java 版：服务器IP:25565（TCP）
+iOS/基岩版：服务器IP:19132（UDP）
 ```
+
+当前 Geyser-Fabric 只直接支持最新 Java 服务器，因此本项目为 Fabric 1.21.11 使用独立的 ViaProxy 协议转换层。每次启动 Fabric 服务端前，启动器都会自动补齐匹配 1.21.11 的 Floodgate 模组；Floodgate 首次生成密钥后，Bedrock 适配容器会自动启动或重载。手机只需登录自己的 Microsoft/Xbox 正版账号，不需要把账号密码交给服务器。
+
+腾讯云安全组必须另外放行 `19132/UDP`。TCP 规则不能代替 UDP；手机端添加服务器时填写公网 IP 和端口 `19132`。
 
 如果机器上还没有 Git，也可以直接使用远程引导命令，它会下载项目并执行同一启动流程：
 
@@ -247,6 +254,7 @@ minecraft-server-YYYYMMDD-HHMMSS.mcpack
 | --- | --- | --- |
 | `WEB_PORT` | `8080` | 宿主机网页端口 |
 | `MC_PORT` | `25565` | 宿主机 Minecraft 端口 |
+| `BEDROCK_PORT` | `19132` | iOS/基岩版 Geyser UDP 端口 |
 | `SECURE_COOKIE` | `false` | 使用 HTTPS 时设置为 `true` |
 
 ### 网页运行设置
@@ -306,6 +314,7 @@ docker compose version
 - 不要直接向公网暴露 8080，除非已经配置防火墙和 HTTPS。
 - `.env`、`data/` 和 `.mcpack` 已被 Git 忽略，不要将世界或密码提交到代码仓库。
 - 使用 Minecraft 正版验证时，将 `server.properties` 中的 `online-mode` 设置为 `true`。
+- `data/server/config/floodgate/key.pem` 是身份桥接私钥，不要分享、提交或放入公开下载。
 - 导入功能只允许归档内的相对路径，并拒绝符号链接；仍应只导入自己信任的服务器文件。
 
 ## 本地开发
@@ -338,6 +347,7 @@ npm test
 ```text
 src/
 ├── index.js              # 依赖装配与进程生命周期
+├── bedrock-compatibility.js # Fabric 启动前补齐 Floodgate 适配
 ├── resource-manager.js   # 世界与模组的局部导入导出
 ├── mod-lab-manager.js    # 内置模组的事务挂载、启停与启动验证
 ├── http-server.js        # HTTP API、认证和静态页面
@@ -350,12 +360,12 @@ src/
 └── task-manager.js       # 后台任务状态
 ```
 
-自研模组源码位于 `mods/afk-miner/`，Docker 使用 Gradle 9.5.0 和 JDK 21 构建，目标版本由该目录下的 `gradle.properties` 固定。
+自研模组源码位于 `mods/afk-miner/`，Docker 使用 Gradle 9.5.0 和 JDK 21 构建，目标版本由该目录下的 `gradle.properties` 固定。`bedrock/` 保存独立 ViaProxy/Geyser 适配容器的启动与默认配置。
 
 各模块通过构造函数注入依赖，方便增加：
 
 - S3、OSS、WebDAV 等外部快照存储适配器
-- Forge `run.sh`、Bedrock 或其他启动适配器
+- Forge `run.sh` 或其他启动适配器
 - RCON、在线玩家和资源监控
 - 多实例管理
 - 更完整的用户和权限系统

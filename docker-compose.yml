@@ -22,3 +22,21 @@ services:
     volumes:
       - ./data:/data:Z
     init: true
+
+  bedrock-adapter:
+    build:
+      context: .
+      dockerfile: bedrock/Dockerfile
+      args:
+        VIAPROXY_IMAGE: ${VIAPROXY_IMAGE:-ghcr.io/viaversion/viaproxy@sha256:8534f391e229768b480275f667f5456fae398e7582a10e39432e1cf2b10c7f65}
+    image: mc-bedrock-adapter:local
+    container_name: mc-bedrock-adapter
+    restart: unless-stopped
+    depends_on:
+      - mc-launcher
+    ports:
+      - "${BEDROCK_PORT:-19132}:19132/udp"
+    volumes:
+      - ./data/bedrock:/app/run:Z
+      - ./data:/data:ro
+    init: true

@@ -1,0 +1,6 @@
+# ViaProxy translates the current Geyser Java protocol to the imported Fabric 1.21.11 server.
+bind-address: 0.0.0.0:25568
+target-address: mc-launcher:25565
+target-version: 1.21.11
+proxy-online-mode: false
+auth-method: none

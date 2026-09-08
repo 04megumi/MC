@@ -67,6 +67,9 @@ COPY package.json ./
 COPY src ./src
 COPY public ./public
 COPY --from=mod-builder /bundle ./bundled-mods/afk-miner
+ADD --checksum=sha256:be81f5416bf91959ba133889dc444f8e7e5cc74f7f7adef742266527b9777e83 \
+  https://cdn.modrinth.com/data/bWrNNfkb/versions/81EuNxeZ/Floodgate-Fabric-2.2.6-b60.jar \
+  ./bundled-mods/bedrock/Floodgate-Fabric-2.2.6-b60.jar
 
 ENV NODE_ENV=production \
     DATA_DIR=/data \

@@ -206,18 +206,23 @@ if [ "${#launcher_password}" -lt 8 ]; then
   fail "Set LAUNCHER_PASSWORD to at least 8 characters in $project_dir/.env, then run ./start.sh again."
 fi
 
-mkdir -p data/server data/snapshots data/state data/uploads
+mkdir -p data/server data/snapshots data/state data/uploads data/bedrock
 
 log "Building and starting the web launcher"
 run_docker compose up -d --build
 
 web_port=$(sed -n 's/^WEB_PORT=//p' .env | tail -n 1)
 web_port=${web_port:-8080}
+mc_port=$(sed -n 's/^MC_PORT=//p' .env | tail -n 1)
+mc_port=${mc_port:-25565}
+bedrock_port=$(sed -n 's/^BEDROCK_PORT=//p' .env | tail -n 1)
+bedrock_port=${bedrock_port:-19132}
 server_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 server_ip=${server_ip:-SERVER_IP}
 
 log "Installation completed"
 run_docker compose ps
 printf '\nWeb panel: http://%s:%s\n' "$server_ip" "$web_port"
-printf 'Minecraft: %s:%s\n' "$server_ip" "$(sed -n 's/^MC_PORT=//p' .env | tail -n 1)"
+printf 'Minecraft Java: %s:%s (TCP)\n' "$server_ip" "$mc_port"
+printf 'Minecraft Bedrock/iOS: %s:%s (UDP)\n' "$server_ip" "$bedrock_port"
 printf 'Logs: docker compose logs -f\n'
