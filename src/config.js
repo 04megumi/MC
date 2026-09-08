@@ -15,8 +15,15 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   snapshots: {
     enabled: true,
-    intervalMinutes: 180,
-    keep: 5,
+    intervalMinutes: 60,
+    keep: 10,
+    retention: {
+      hourly: 24,
+      daily: 7,
+      weekly: 4,
+      monthly: 12,
+      manual: 10
+    },
     pauseSeconds: 5
   }
 });
@@ -56,6 +63,12 @@ export function normalizeConfig(input = {}) {
   snapshots.enabled = Boolean(snapshots.enabled);
   snapshots.intervalMinutes = Math.min(10080, Math.max(15, Number(snapshots.intervalMinutes) || 180));
   snapshots.keep = Math.min(100, Math.max(1, Number(snapshots.keep) || 5));
+  snapshots.intervalMinutes = 60;
+  const retention = { ...defaults.snapshots.retention, ...(snapshots.retention ?? {}) };
+  for (const [name, maximum] of Object.entries({ hourly: 168, daily: 90, weekly: 52, monthly: 60, manual: 100 })) {
+    retention[name] = Math.min(maximum, Math.max(1, Number(retention[name]) || defaults.snapshots.retention[name]));
+  }
+  snapshots.retention = retention;
   snapshots.pauseSeconds = Math.min(60, Math.max(1, Number(snapshots.pauseSeconds) || 5));
 
   return { version: 1, server, snapshots };
@@ -92,4 +105,3 @@ export class ConfigStore {
     return normalized;
   }
 }
-

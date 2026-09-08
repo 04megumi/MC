@@ -14,9 +14,10 @@ test('normalizeConfig validates memory and launcher paths', () => {
 });
 
 test('normalizeConfig clamps snapshot policy', () => {
-  const config = normalizeConfig({ snapshots: { intervalMinutes: 1, keep: 1000, pauseSeconds: 0 } });
-  assert.equal(config.snapshots.intervalMinutes, 15);
+  const config = normalizeConfig({ snapshots: { intervalMinutes: 1, keep: 1000, pauseSeconds: 0, retention: { hourly: 999, monthly: 0 } } });
+  assert.equal(config.snapshots.intervalMinutes, 60);
   assert.equal(config.snapshots.keep, 100);
   assert.equal(config.snapshots.pauseSeconds, 5);
+  assert.equal(config.snapshots.retention.hourly, 168);
+  assert.equal(config.snapshots.retention.monthly, 12);
 });
-

@@ -248,7 +248,7 @@ function renderSnapshots() {
   list.className = 'snapshot-list';
   list.innerHTML = state.snapshots.map((snapshot, index) => `
     <div class="snapshot-row">
-      <div class="snapshot-name"><strong>${escapeHtml(snapshot.name)}</strong><small>${index === 0 ? '最新快照' : '历史快照'}</small></div>
+      <div class="snapshot-name"><strong>${escapeHtml(snapshot.name)}</strong><small>${index === 0 ? '最新快照' : (snapshot.tiers || []).map((tier) => ({hourly:'小时',daily:'每日',weekly:'每周',monthly:'每月',manual:'手动',latest:'最新'}[tier] || tier)).join(' · ') || '历史快照'}</small></div>
       <small>${new Date(snapshot.createdAt).toLocaleString()}</small>
       <small>${humanSize(snapshot.size)}</small>
       <div class="snapshot-actions">
@@ -511,8 +511,11 @@ async function loadConfig() {
     $('#java-args').value = state.config.server.javaArgs.join('\n');
     $('#auto-start').checked = state.config.server.autoStart;
     $('#snapshot-enabled').checked = state.config.snapshots.enabled;
-    $('#snapshot-interval').value = state.config.snapshots.intervalMinutes;
-    $('#snapshot-keep').value = state.config.snapshots.keep;
+    $('#snapshot-hourly').value = state.config.snapshots.retention.hourly;
+    $('#snapshot-daily').value = state.config.snapshots.retention.daily;
+    $('#snapshot-weekly').value = state.config.snapshots.retention.weekly;
+    $('#snapshot-monthly').value = state.config.snapshots.retention.monthly;
+    $('#snapshot-manual').value = state.config.snapshots.retention.manual;
     $('#snapshot-pause').value = state.config.snapshots.pauseSeconds;
   } catch (error) { toast(error.message, true); }
 }
@@ -646,8 +649,14 @@ $('#settings-form').addEventListener('submit', async (event) => {
       snapshots: {
         ...current.snapshots,
         enabled: $('#snapshot-enabled').checked,
-        intervalMinutes: Number($('#snapshot-interval').value),
-        keep: Number($('#snapshot-keep').value),
+        intervalMinutes: 60,
+        retention: {
+          hourly: Number($('#snapshot-hourly').value),
+          daily: Number($('#snapshot-daily').value),
+          weekly: Number($('#snapshot-weekly').value),
+          monthly: Number($('#snapshot-monthly').value),
+          manual: Number($('#snapshot-manual').value)
+        },
         pauseSeconds: Number($('#snapshot-pause').value)
       }
     };

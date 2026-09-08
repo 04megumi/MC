@@ -290,10 +290,13 @@
             <article class="panel">
               <div class="panel-head"><div><h3>滚动快照策略</h3><p>仅在 Minecraft 运行期间按间隔创建。</p></div></div>
               <div class="form-grid">
-                <label><span>间隔（分钟）</span><input id="snapshot-interval" type="number" min="15" max="10080" required></label>
-                <label><span>保留份数</span><input id="snapshot-keep" type="number" min="1" max="100" required></label>
+                <label><span>每小时保留（份）</span><input id="snapshot-hourly" type="number" min="1" max="168" required></label>
+                <label><span>每日保留（天）</span><input id="snapshot-daily" type="number" min="1" max="90" required></label>
+                <label><span>每周保留（周）</span><input id="snapshot-weekly" type="number" min="1" max="52" required></label>
+                <label><span>每月保留（月）</span><input id="snapshot-monthly" type="number" min="1" max="60" required></label>
+                <label><span>手动备份保留（份）</span><input id="snapshot-manual" type="number" min="1" max="100" required></label>
                 <label><span>保存等待（秒）</span><input id="snapshot-pause" type="number" min="1" max="60" required></label>
-                <label class="toggle-line"><input id="snapshot-enabled" type="checkbox"><span>启用定时快照</span></label>
+                <label class="toggle-line"><input id="snapshot-enabled" type="checkbox"><span>启用每小时分层快照</span></label>
               </div>
             </article>
             <div class="settings-actions"><button class="button primary" type="submit">保存设置</button></div>

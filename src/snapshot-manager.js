@@ -2,6 +2,40 @@ import { access, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { ensureDirectory, formatTimestamp, safeFileName } from './utils.js';
 
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+function monthDistance(now, date) {
+  return (now.getUTCFullYear() - date.getUTCFullYear()) * 12 + now.getUTCMonth() - date.getUTCMonth();
+}
+
+export function retentionPlan(snapshots, policy, now = new Date()) {
+  const sorted = [...snapshots].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const kept = new Map();
+  const take = (tier, limit, eligible, bucket) => {
+    const seen = new Set();
+    for (const snapshot of sorted) {
+      const date = new Date(snapshot.createdAt);
+      if (!eligible(date)) continue;
+      const key = bucket(date);
+      if (seen.has(key) || seen.size >= limit) continue;
+      seen.add(key);
+      if (!kept.has(snapshot.name)) kept.set(snapshot.name, new Set());
+      kept.get(snapshot.name).add(tier);
+    }
+  };
+  take('hourly', policy.hourly, (date) => now - date < policy.hourly * HOUR, (date) => Math.floor(date.getTime() / HOUR));
+  take('daily', policy.daily, (date) => now - date < policy.daily * DAY, (date) => Math.floor(date.getTime() / DAY));
+  take('weekly', policy.weekly, (date) => now - date < policy.weekly * 7 * DAY, (date) => Math.floor(date.getTime() / (7 * DAY)));
+  take('monthly', policy.monthly, (date) => monthDistance(now, date) >= 0 && monthDistance(now, date) < policy.monthly, (date) => `${date.getUTCFullYear()}-${date.getUTCMonth()}`);
+  for (const snapshot of sorted.filter((item) => !item.name.endsWith('-scheduled.mcpack')).slice(0, policy.manual)) {
+    if (!kept.has(snapshot.name)) kept.set(snapshot.name, new Set());
+    kept.get(snapshot.name).add('manual');
+  }
+  if (sorted[0] && !kept.has(sorted[0].name)) kept.set(sorted[0].name, new Set(['latest']));
+  return kept;
+}
+
 export class SnapshotManager {
   constructor({ directory, serverDirectory, archiveManager, serverManager, configStore, taskManager }) {
     this.directory = directory;
@@ -66,13 +100,16 @@ export class SnapshotManager {
       const info = await stat(path.join(this.directory, entry.name));
       snapshots.push({ name: entry.name, size: info.size, createdAt: info.mtime.toISOString() });
     }
-    return snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const sorted = snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const policy = this.configStore.get().snapshots.retention;
+    const plan = retentionPlan(sorted, policy);
+    return sorted.map((snapshot) => ({ ...snapshot, tiers: [...(plan.get(snapshot.name) || [])] }));
   }
 
   async prune() {
     const snapshots = await this.list();
-    const keep = this.configStore.get().snapshots.keep;
-    await Promise.all(snapshots.slice(keep).map((item) => rm(path.join(this.directory, item.name), { force: true })));
+    const plan = retentionPlan(snapshots, this.configStore.get().snapshots.retention);
+    await Promise.all(snapshots.filter((item) => !plan.has(item.name)).map((item) => rm(path.join(this.directory, item.name), { force: true })));
   }
 
   async remove(name) {
