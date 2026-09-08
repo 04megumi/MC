@@ -224,6 +224,9 @@ export class HttpServer {
       const body = await readJson(request);
       return json(response, 202, { task: resourceManager.switchWorld(body.name, body.startAfter !== false) });
     }
+    if (request.method === 'PUT' && url.pathname === '/api/resources/gameplay') {
+      return json(response, 200, await resourceManager.updateGameplay(await readJson(request)));
+    }
     if (request.method === 'POST' && url.pathname === '/api/resources/mods/import') {
       const body = await readJson(request);
       return json(response, 202, { task: resourceManager.importMods(body.uploadIds, body.startAfter !== false) });

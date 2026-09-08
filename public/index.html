@@ -176,6 +176,27 @@
               </details>
             </article>
 
+            <article class="panel manager-panel accent-access">
+              <div class="panel-head">
+                <div><p class="eyebrow">MULTIPLAYER</p><h3>联机与世界规则</h3><p>与世界选择放在同一页；难度立即生效，Xbox 验证变更会自动重启手机适配器。</p></div>
+                <span id="skin-relay-state" class="active-tag">正在检查</span>
+              </div>
+              <form id="gameplay-form" class="gameplay-grid">
+                <label class="name-field"><span>当前世界难度</span>
+                  <select id="world-difficulty">
+                    <option value="peaceful">和平</option><option value="easy">简单</option><option value="normal">普通</option><option value="hard">困难</option>
+                  </select>
+                </label>
+                <label class="auth-switch"><input id="xbox-auth-required" type="checkbox"><span><strong>要求 Xbox 正版登录</strong><small>建议始终开启；每位 iOS 玩家必须使用不同的 Xbox GamerTag。</small></span></label>
+                <div class="identity-status">
+                  <strong id="bedrock-auth-state">正在读取联机设置…</strong>
+                  <small id="bedrock-identity-note">正在检查最近登录身份和皮肤同步。</small>
+                </div>
+                <button class="button primary" type="submit">保存联机与难度设置</button>
+              </form>
+              <div class="notice identity-notice"><span>i</span><p><strong>为什么会“长得一样”</strong>Xbox 账号就是手机玩家身份。多台 iPhone/iPad 共用同一账号时，服务器只能看到同一个名字、UUID 和皮肤；请给每位玩家登录各自的微软/Xbox 账号。</p></div>
+            </article>
+
             <article class="panel manager-panel accent-mods">
               <div class="panel-head">
                 <div><p class="eyebrow">MODS</p><h3>服务器模组</h3><p>启用状态在重启后生效；可以只导出勾选的模组。</p></div>

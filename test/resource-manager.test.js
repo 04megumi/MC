@@ -31,7 +31,9 @@ async function fixture() {
   await mkdir(path.join(server, 'world'), { recursive: true });
   await mkdir(path.join(server, 'creative'), { recursive: true });
   await mkdir(path.join(server, 'mods'), { recursive: true });
-  await writeFile(path.join(server, 'server.properties'), 'level-name=world\n');
+  await mkdir(path.join(root, 'bedrock', 'plugins', 'Geyser'), { recursive: true });
+  await writeFile(path.join(server, 'server.properties'), 'level-name=world\ndifficulty=easy\nonline-mode=false\n');
+  await writeFile(path.join(root, 'bedrock', 'plugins', 'Geyser', 'config.yml'), 'java:\n  auth-type: floodgate\n  validate-bedrock-login: true\n');
   await writeFile(path.join(server, 'server.jar'), 'launcher');
   await writeFile(path.join(server, 'world', 'level.dat'), 'old-world');
   await writeFile(path.join(server, 'creative', 'level.dat'), 'creative-world');
@@ -46,10 +48,12 @@ async function fixture() {
     status: () => ({ state: 'stopped' }),
     stop: async () => {},
     start: async () => {},
-    prepareSnapshot: async () => async () => {}
+    prepareSnapshot: async () => async () => {},
+    command: (value) => { serverManager.lastCommand = value; }
   };
   const snapshotManager = { createImmediate: async () => {}, prune: async () => {} };
   const manager = new ResourceManager({
+    dataDirectory: root,
     serverDirectory: server,
     stateDirectory: state,
     uploadManager,
@@ -59,7 +63,7 @@ async function fixture() {
     taskManager
   });
   await manager.initialize();
-  return { root, server, uploadManager, manager };
+  return { root, server, uploadManager, manager, serverManager };
 }
 
 test('resolveWorldName reads level-name and rejects paths outside the server', async () => {
@@ -68,6 +72,23 @@ test('resolveWorldName reads level-name and rejects paths outside the server', a
   assert.equal((await resolveWorldName(root)).name, 'my-world');
   await writeFile(path.join(root, 'server.properties'), 'level-name=../escape\n');
   await assert.rejects(resolveWorldName(root), /inside the server directory/);
+});
+
+test('ResourceManager exposes and updates world difficulty and Xbox authentication', async () => {
+  const { root, server, manager, serverManager } = await fixture();
+  let status = await manager.status();
+  assert.equal(status.gameplay.difficulty, 'easy');
+  assert.equal(status.gameplay.bedrock.xboxAuthenticationRequired, true);
+  assert.equal(status.gameplay.javaBackendOnlineMode, false);
+
+  serverManager.status = () => ({ state: 'running' });
+  status = await manager.updateGameplay({ difficulty: 'hard', xboxAuthenticationRequired: false });
+  assert.equal(status.difficulty, 'hard');
+  assert.equal(status.bedrock.xboxAuthenticationRequired, false);
+  assert.equal(serverManager.lastCommand, 'difficulty hard');
+  assert.match(await readFile(path.join(server, 'server.properties'), 'utf8'), /^difficulty=hard$/m);
+  assert.match(await readFile(path.join(root, 'bedrock', 'plugins', 'Geyser', 'config.yml'), 'utf8'), /^\s*validate-bedrock-login: false$/m);
+  await assert.rejects(manager.updateGameplay({ difficulty: 'nightmare', xboxAuthenticationRequired: true }), /世界难度/);
 });
 
 test('ResourceManager imports a named world without replacing existing worlds', async () => {

@@ -4,6 +4,7 @@ import {
   copyFile,
   cp,
   mkdtemp,
+  open,
   readFile,
   readdir,
   rename,
@@ -17,6 +18,7 @@ import { ensureDirectory, formatTimestamp } from './utils.js';
 import { archiveType, runFile } from './archive-manager.js';
 
 const ARCHIVE_PATTERN = /\.(?:mcpack|tar\.gz|tgz|zip)$/i;
+const DIFFICULTIES = new Set(['peaceful', 'easy', 'normal', 'hard']);
 const BUSY_TASKS = [
   'import',
   'restore',
@@ -32,6 +34,46 @@ const BUSY_TASKS = [
 
 async function exists(location) {
   return access(location).then(() => true).catch(() => false);
+}
+
+async function readTail(file, maximum = 512 * 1024) {
+  const handle = await open(file, 'r').catch(() => null);
+  if (!handle) return '';
+  try {
+    const info = await handle.stat();
+    const length = Math.min(info.size, maximum);
+    const buffer = Buffer.alloc(length);
+    await handle.read(buffer, 0, length, info.size - length);
+    return buffer.toString('utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
+function propertyValue(contents, name, fallback = '') {
+  const expression = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\s*=\\s*(.*)$`);
+  return contents.split(/\r?\n/).find((line) => expression.test(line))?.match(expression)?.[1]?.trim() || fallback;
+}
+
+async function setProperty(file, name, value) {
+  const original = await readFile(file, 'utf8').catch(() => '');
+  const lines = original.split(/\r?\n/);
+  const expression = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}\\s*=`);
+  const index = lines.findIndex((line) => expression.test(line));
+  if (index >= 0) lines[index] = `${name}=${value}`;
+  else lines.push(`${name}=${value}`);
+  const temporary = `${file}.tmp`;
+  await writeFile(temporary, `${lines.filter((line, lineIndex) => line || lineIndex < lines.length - 1).join('\n')}\n`);
+  await rename(temporary, file);
+}
+
+async function setYamlBoolean(file, name, value) {
+  const original = await readFile(file, 'utf8');
+  const expression = new RegExp(`^(\\s*)${name}:\\s*(?:true|false)\\s*$`, 'm');
+  if (!expression.test(original)) throw new Error(`Geyser 配置中没有找到 ${name}`);
+  const temporary = `${file}.tmp`;
+  await writeFile(temporary, original.replace(expression, `$1${name}: ${value ? 'true' : 'false'}`));
+  await rename(temporary, file);
 }
 
 function directChild(parent, name, label) {
@@ -71,7 +113,8 @@ export async function setWorldName(serverDirectory, name) {
 }
 
 export class ResourceManager {
-  constructor({ serverDirectory, stateDirectory, uploadManager, archiveManager, snapshotManager, serverManager, taskManager }) {
+  constructor({ dataDirectory, serverDirectory, stateDirectory, uploadManager, archiveManager, snapshotManager, serverManager, taskManager }) {
+    this.dataDirectory = dataDirectory || path.dirname(serverDirectory);
     this.serverDirectory = serverDirectory;
     this.stateDirectory = stateDirectory;
     this.uploadManager = uploadManager;
@@ -121,7 +164,7 @@ export class ResourceManager {
 
   async status() {
     const active = await resolveWorldName(this.serverDirectory);
-    const [worlds, mods] = await Promise.all([this.listWorlds(), this.listMods()]);
+    const [worlds, mods, gameplay] = await Promise.all([this.listWorlds(), this.listMods(), this.gameplayStatus()]);
     return {
       world: { name: active.name, available: worlds.some((world) => world.active) },
       worlds,
@@ -129,8 +172,46 @@ export class ResourceManager {
         count: mods.length,
         enabledCount: mods.filter((mod) => mod.enabled).length,
         entries: mods
+      },
+      gameplay
+    };
+  }
+
+  async gameplayStatus() {
+    const properties = await readFile(path.join(this.serverDirectory, 'server.properties'), 'utf8').catch(() => '');
+    const geyserFile = path.join(this.dataDirectory, 'bedrock', 'plugins', 'Geyser', 'config.yml');
+    const geyser = await readFile(geyserFile, 'utf8').catch(() => '');
+    const log = await readTail(path.join(this.serverDirectory, 'logs', 'latest.log'));
+    const joinedPattern = /Floodgate player (?:who is )?logged in as ([^\s]+).*joined/g;
+    const players = [];
+    let lastJoin = -1;
+    for (const match of log.matchAll(joinedPattern)) {
+      players.push(match[1].replace(/^\./, ''));
+      lastJoin = match.index;
+    }
+    const lastSkinError = log.lastIndexOf('Got disconnected from the skin uploader');
+    return {
+      difficulty: propertyValue(properties, 'difficulty', 'easy'),
+      javaBackendOnlineMode: propertyValue(properties, 'online-mode', 'true') === 'true',
+      bedrock: {
+        available: Boolean(geyser),
+        xboxAuthenticationRequired: /validate-bedrock-login:\s*true\s*$/m.test(geyser),
+        authType: geyser.match(/^\s*auth-type:\s*([^\s#]+)/m)?.[1] || 'unknown',
+        skinRelay: lastSkinError >= 0 && lastSkinError > lastJoin ? 'degraded' : (players.length ? 'healthy' : 'unknown'),
+        recentGamertags: [...new Set(players)].slice(-8)
       }
     };
+  }
+
+  async updateGameplay({ difficulty, xboxAuthenticationRequired }) {
+    const normalizedDifficulty = String(difficulty || '').toLowerCase();
+    if (!DIFFICULTIES.has(normalizedDifficulty)) throw new Error('世界难度只能是 peaceful、easy、normal 或 hard');
+    if (typeof xboxAuthenticationRequired !== 'boolean') throw new Error('Xbox 登录验证设置无效');
+    await setProperty(path.join(this.serverDirectory, 'server.properties'), 'difficulty', normalizedDifficulty);
+    const geyserFile = path.join(this.dataDirectory, 'bedrock', 'plugins', 'Geyser', 'config.yml');
+    await setYamlBoolean(geyserFile, 'validate-bedrock-login', xboxAuthenticationRequired);
+    if (this.serverManager.status().state === 'running') this.serverManager.command(`difficulty ${normalizedDifficulty}`);
+    return this.gameplayStatus();
   }
 
   switchWorld(name, startAfter = true) {

@@ -41,6 +41,7 @@ while :; do
   key_signature=$(sha256sum "$floodgate_key" | awk '{print $1}')
   ln -sf "$floodgate_key" "$geyser_directory/key.pem"
   ensure_floodgate_auth || true
+  config_signature=$(sha256sum "$geyser_directory/config.yml" 2>/dev/null | awk '{print $1}' || true)
   echo "Starting ViaProxy + Geyser for Bedrock UDP port 19132."
   java -jar /app/ViaProxy.jar config viaproxy.yml &
   child_pid=$!
@@ -61,6 +62,12 @@ while :; do
     current_signature=$(sha256sum "$floodgate_key" | awk '{print $1}')
     if [ "$current_signature" != "$key_signature" ]; then
       echo "Floodgate key changed; restarting the adapter."
+      kill -TERM "$child_pid" 2>/dev/null || true
+      break
+    fi
+    current_config_signature=$(sha256sum "$geyser_directory/config.yml" 2>/dev/null | awk '{print $1}' || true)
+    if [ "$current_config_signature" != "$config_signature" ]; then
+      echo "Geyser settings changed; restarting the adapter."
       kill -TERM "$child_pid" 2>/dev/null || true
       break
     fi

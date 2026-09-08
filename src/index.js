@@ -60,6 +60,7 @@ const snapshotManager = new SnapshotManager({
 await snapshotManager.initialize();
 const importManager = new ImportManager({ uploadManager, archiveManager, snapshotManager, serverManager, taskManager });
 const resourceManager = new ResourceManager({
+  dataDirectory,
   serverDirectory,
   stateDirectory,
   uploadManager,

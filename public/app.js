@@ -115,12 +115,29 @@ function renderResources() {
     : `${state.resources.world.name}（未找到）`;
   $('#current-mods').textContent = `${state.resources.mods.enabledCount} / ${state.resources.mods.count} 已启用`;
 
+  const gameplay = state.resources.gameplay;
   const signature = JSON.stringify({
     worlds: state.resources.worlds.map((world) => [world.name, world.active]),
-    mods: state.resources.mods.entries.map((mod) => [mod.name, mod.enabled, mod.size])
+    mods: state.resources.mods.entries.map((mod) => [mod.name, mod.enabled, mod.size]),
+    gameplay
   });
   if (signature === state.resourceSignature) return;
   state.resourceSignature = signature;
+
+  if (gameplay) {
+    $('#world-difficulty').value = gameplay.difficulty;
+    $('#xbox-auth-required').checked = gameplay.bedrock.xboxAuthenticationRequired;
+    $('#bedrock-auth-state').textContent = gameplay.bedrock.xboxAuthenticationRequired
+      ? 'Xbox 正版验证：已开启'
+      : 'Xbox 正版验证：已关闭（不推荐）';
+    const names = gameplay.bedrock.recentGamertags;
+    $('#bedrock-identity-note').textContent = names.length
+      ? `最近识别到 ${names.length} 个独立 GamerTag：${names.join('、')}`
+      : '尚未在当前日志中识别到手机玩家。';
+    const relay = $('#skin-relay-state');
+    relay.textContent = gameplay.bedrock.skinRelay === 'degraded' ? '皮肤同步异常' : gameplay.bedrock.skinRelay === 'healthy' ? '皮肤同步正常' : '等待玩家登录';
+    relay.classList.toggle('error', gameplay.bedrock.skinRelay === 'degraded');
+  }
 
   const worldList = $('#world-list');
   if (!state.resources.worlds.length) {
@@ -565,6 +582,20 @@ $('#mods-file').addEventListener('change', (event) => {
 $('#import-world').addEventListener('click', importWorld);
 $('#import-mods').addEventListener('click', importMods);
 $('#switch-world').addEventListener('click', switchWorld);
+$('#gameplay-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const required = $('#xbox-auth-required').checked;
+    if (!required && !confirm('关闭 Xbox 正版验证会允许未经 Xbox 验证的 Bedrock 身份进入。仍要关闭吗？')) return;
+    await api('/api/resources/gameplay', {
+      method: 'PUT',
+      body: { difficulty: $('#world-difficulty').value, xboxAuthenticationRequired: required }
+    });
+    toast('联机设置已保存；世界难度已经生效');
+    state.resourceSignature = '';
+    await refreshAll();
+  } catch (error) { toast(error.message, true); }
+});
 $('#export-worlds').addEventListener('click', () => downloadSelection('worlds', checkedValues('[data-world-export]')));
 $('#save-mods').addEventListener('click', saveMods);
 $('#export-mods').addEventListener('click', () => downloadSelection('mods', checkedValues('[data-mod-export]')));
